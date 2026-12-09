@@ -103,7 +103,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                   onClick={() => toggleModality(opt.id)}
                   className={`flex items-start gap-2.5 p-3 rounded-xl border-2 cursor-pointer transition-all ${
                     isChecked
-                      ? 'border-teal-600 bg-teal-50/60 text-teal-950'
+                      ? 'border-brand-primary bg-brand-tint text-brand-tint-text'
                       : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
@@ -111,7 +111,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                     type="checkbox"
                     checked={isChecked}
                     onChange={() => {}}
-                    className="mt-0.5 rounded text-teal-600 focus:ring-teal-500 cursor-pointer"
+                    className="mt-0.5 rounded accent-brand-primary focus:ring-brand-focus-ring cursor-pointer"
                   />
                   <div>
                     <p className="text-xs font-bold">{opt.label}</p>
@@ -138,7 +138,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                   onClick={() => toggleSuburb(suburb)}
                   className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
                     isSelected
-                      ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                      ? 'bg-brand-primary text-brand-on-primary border-brand-primary shadow-xs'
                       : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                   }`}
                 >
@@ -182,7 +182,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
               type="checkbox"
               checked={draft.onlyVerified}
               onChange={(e) => setDraft((p) => ({ ...p, onlyVerified: e.target.checked }))}
-              className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500"
+              className="w-4 h-4 rounded accent-brand-primary focus:ring-brand-focus-ring"
             />
             <span className="text-sm font-semibold text-slate-800">
               Verified corporate or college domain email only
@@ -194,10 +194,10 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
               type="checkbox"
               checked={draft.strictNonSmoker}
               onChange={(e) => setDraft((p) => ({ ...p, strictNonSmoker: e.target.checked }))}
-              className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500"
+              className="w-4 h-4 rounded accent-brand-primary focus:ring-brand-focus-ring"
             />
             <span className="text-sm font-semibold text-slate-800">
-              Strict Non-Smokers only (Dealbreaker)
+              Strict Non-Smokers only
             </span>
           </label>
         </div>

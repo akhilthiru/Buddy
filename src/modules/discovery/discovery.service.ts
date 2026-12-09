@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { db } from '../../database/in-memory-db.ts';
 import { ScoringEngine } from '../matching/scoring.engine.ts';
+import { PreferencesService } from '../preferences/preferences.service.ts';
+import { isRoomLive, getMissingBasicFields } from '../../lib/profile-progress.ts';
 import {
   BadRequestError,
   NotFoundError,
@@ -59,135 +61,132 @@ export class DiscoveryService {
   }
 
   /**
-   * Retrieves paginated, compatibility-ranked discovery candidate feed.
-   * Supports:
-   * 1. Authenticated users with complete profiles (full deterministic 7-vector scoring)
-   * 2. Authenticated users with incomplete profiles (browse candidate feed without gating)
-   * 3. Guests / unauthenticated visitors (browse candidate feed without gating)
+   * Lists all saved profiles from db.userProfiles.
+   * No filtering, ranking, or pagination — only excludes the current logged-in user's own profile.
    */
-  static getFeed(userId?: string, limit = 20): { cards: DiscoveryCardItem[]; hasMore: boolean } {
-    const user = userId ? db.users.get(userId) : undefined;
+  static getFeed(userId?: string): { cards: DiscoveryCardItem[]; hasMore: boolean } {
     const userProfile = userId ? db.userProfiles.get(userId) : undefined;
     const userLifestyle = userId ? db.lifestyleProfiles.get(userId) : undefined;
-
-    // Blocked user IDs
-    const blockedUserIds = new Set<string>();
-    if (userId) {
-      for (const b of db.userBlocks) {
-        if (b.blockerUserId === userId) blockedUserIds.add(b.blockedUserId);
-        if (b.blockedUserId === userId) blockedUserIds.add(b.blockerUserId);
-      }
-    }
-
-    // Already swiped target IDs
-    const swipedUserIds = new Set<string>();
-    if (userId) {
-      for (const s of db.discoverySwipes) {
-        if (s.actorUserId === userId) {
-          swipedUserIds.add(s.targetUserId);
+    const userSummary: UserProfileSummary | undefined = userProfile
+      ? {
+          userId: userProfile.userId,
+          displayName: userProfile.displayName,
+          gender: userProfile.gender,
+          preferredGender: userProfile.preferredGender,
+          modality: userProfile.modality,
+          minBudget: userProfile.minBudget,
+          maxBudget: userProfile.maxBudget,
+          preferredSuburbs: userProfile.preferredSuburbs,
+          verificationBadge: userProfile.verificationBadge,
         }
-      }
-    }
+      : undefined;
 
-    const candidatePool: Array<{ profile: UserProfileSummary; lifestyle: LifestyleProfile }> = [];
+    const cards: DiscoveryCardItem[] = [];
 
-    for (const [candidateId, candUser] of db.users.entries()) {
+    for (const [candidateId, fullCandProfile] of db.userProfiles.entries()) {
       if (userId && candidateId === userId) continue;
-      if (candUser.status !== 'ACTIVE') continue;
-      if (blockedUserIds.has(candidateId)) continue;
-      if (swipedUserIds.has(candidateId)) continue;
+      const candUser = db.users.get(candidateId);
+      if (candUser && candUser.status !== 'ACTIVE') continue;
 
-      const candProfile = db.userProfiles.get(candidateId);
-      const candLifestyle = db.lifestyleProfiles.get(candidateId);
+      const fullCandLifestyle = db.lifestyleProfiles.get(candidateId);
+      const rawRoom = db.roomListings.get(candidateId);
+      const room = rawRoom && isRoomLive(rawRoom) ? rawRoom : undefined;
 
-      if (!candProfile || !candLifestyle || !candProfile.isOnboardingCompleted) {
-        continue;
+      let compatibilityScore = 85;
+      if (userSummary && userLifestyle && fullCandLifestyle) {
+        const candSummary: UserProfileSummary = {
+          userId: candidateId,
+          displayName: fullCandProfile.displayName,
+          gender: fullCandProfile.gender,
+          preferredGender: fullCandProfile.preferredGender,
+          modality: fullCandProfile.modality,
+          minBudget: fullCandProfile.minBudget,
+          maxBudget: fullCandProfile.maxBudget,
+          preferredSuburbs: fullCandProfile.preferredSuburbs,
+          verificationBadge: fullCandProfile.verificationBadge,
+          interests: fullCandProfile.interests || [],
+        };
+        compatibilityScore = ScoringEngine.calculateCompatibility(
+          userSummary,
+          userLifestyle,
+          candSummary,
+          fullCandLifestyle
+        ).overallScore;
       }
 
-      candidatePool.push({
-        profile: {
-          userId: candidateId,
-          displayName: candProfile.displayName,
-          gender: candProfile.gender,
-          preferredGender: candProfile.preferredGender,
-          modality: candProfile.modality,
-          minBudget: candProfile.minBudget,
-          maxBudget: candProfile.maxBudget,
-          status: candUser.status,
-          preferredSuburbs: candProfile.preferredSuburbs,
-          verificationBadge: candProfile.verificationBadge,
-        },
-        lifestyle: candLifestyle,
-      });
-    }
-
-    let ranked: Array<{ candidate: UserProfileSummary; result: { overallScore: number } }>;
-
-    if (user && userProfile && userLifestyle && userProfile.isOnboardingCompleted) {
-      const userSummary: UserProfileSummary = {
-        userId: user.id,
-        displayName: userProfile.displayName,
-        gender: userProfile.gender,
-        preferredGender: userProfile.preferredGender,
-        modality: userProfile.modality,
-        minBudget: userProfile.minBudget,
-        maxBudget: userProfile.maxBudget,
-        status: user.status,
-        preferredSuburbs: userProfile.preferredSuburbs,
-        verificationBadge: userProfile.verificationBadge,
-      };
-
-      // Deterministic ranking
-      ranked = ScoringEngine.rankBatch(userSummary, userLifestyle, candidatePool);
-    } else {
-      // Guests or Incomplete Users: Display active candidates with baseline high compatibility tier
-      ranked = candidatePool.map((c, idx) => ({
-        candidate: c.profile,
-        result: {
-          overallScore: Math.max(76, 95 - (idx * 3)),
-        },
-      }));
-    }
-
-    const paginated = ranked.slice(0, limit);
-
-    const cards: DiscoveryCardItem[] = paginated.map(({ candidate, result }) => {
-      const fullCandProfile = db.userProfiles.get(candidate.userId)!;
-      const fullCandLifestyle = db.lifestyleProfiles.get(candidate.userId)!;
-      const room = db.roomListings.get(candidate.userId);
-
-      return {
-        userId: candidate.userId,
+      cards.push({
+        userId: candidateId,
         displayName: fullCandProfile.displayName,
-        age: this.calculateAge(fullCandProfile.birthDate),
+        age: fullCandProfile.birthDate ? this.calculateAge(fullCandProfile.birthDate) : 0,
+        gender: fullCandProfile.gender,
         occupation: fullCandProfile.occupation,
         collegeOrCompany: fullCandProfile.collegeOrCompany,
+        bio: fullCandProfile.bio,
         modality: fullCandProfile.modality,
-        compatibilityScore: result.overallScore,
+        preferredGender: fullCandProfile.preferredGender,
+        moveInFlexibility: fullCandProfile.moveInFlexibility,
+        compatibilityScore,
         verificationBadge: fullCandProfile.verificationBadge,
-        photos: fullCandProfile.photos,
-        topHighlights: this.getTopHighlights(fullCandLifestyle),
-        preferredSuburbs: fullCandProfile.preferredSuburbs,
+        photos: fullCandProfile.photos || [],
+        topHighlights: fullCandLifestyle ? this.getTopHighlights(fullCandLifestyle) : [],
+        preferredSuburbs: fullCandProfile.preferredSuburbs || [],
+        interests: fullCandProfile.interests || [],
+        lifestyle: fullCandLifestyle
+          ? {
+              sleepPattern: fullCandLifestyle.sleep?.sleepPattern,
+              cleanlinessLevel: fullCandLifestyle.cleanliness?.cleanlinessLevel,
+              dietType: fullCandLifestyle.dietary?.dietType,
+              smokingHabit: fullCandLifestyle.substances?.smokingHabit,
+              alcoholHabit: fullCandLifestyle.substances?.alcoholHabit,
+              householdVibe: fullCandLifestyle.household?.householdVibe,
+              guestFrequency: fullCandLifestyle.social?.guestFrequency,
+              billsHabit: fullCandLifestyle.household?.billsHabit,
+              sharingHabit: fullCandLifestyle.household?.sharingHabit,
+              workMode: fullCandLifestyle.work?.workMode,
+            }
+          : undefined,
         budgetRange: {
           min: fullCandProfile.minBudget,
           max: fullCandProfile.maxBudget,
         },
+        hasRoom: Boolean(room),
         roomListing: room
           ? {
               id: room.id,
-              roomType: room.roomType,
+              roomAvailable: Boolean(room.roomAvailable),
+              propertyType: room.propertyType,
+              configuration: room.configuration,
+              locationLocality: room.locationLocality,
+              locationCity: room.locationCity,
               bathroomType: room.bathroomType,
               monthlyRent: room.monthlyRent,
+              securityDeposit: room.securityDeposit,
+              maintenanceCharges: room.maintenanceCharges,
+              utilityBilling: room.utilityBilling,
               availableFrom: room.availableFrom,
+              minimumStayMonths: room.minimumStayMonths,
               locationSuburb: room.locationSuburb,
+              furnishings: room.furnishings || [],
+              parking: room.parking,
+              maxOccupants: room.maxOccupants,
+              bedsAvailable: room.bedsAvailable,
+              petsAllowed: room.petsAllowed,
+              entryTimeType: room.entryTimeType,
+              entryCurfewTime: room.entryCurfewTime,
+              visitorsPolicy: room.visitorsPolicy,
+              substancePolicy: room.substancePolicy,
+              cookingAllowed: room.cookingAllowed,
+              noticePeriodValue: room.noticePeriodValue,
+              noticePeriodUnit: room.noticePeriodUnit,
+              photos: [...(room.photos || [])].sort((a, b) => a.orderIndex - b.orderIndex),
             }
           : undefined,
-      };
-    });
+      });
+    }
 
     return {
       cards,
-      hasMore: ranked.length > limit,
+      hasMore: false,
     };
   }
 
@@ -208,12 +207,14 @@ export class DiscoveryService {
       throw new NotFoundError('Candidate is no longer active on Buddy');
     }
 
-    // Access control: expressing positive interest requires mandatory registration completion!
+    // Access control: expressing positive interest requires ONLY Name, Gender, Profile Photo, and Living Modality
     if (action === 'LIKE' || action === 'SUPERLIKE') {
       const actorProfile = db.userProfiles.get(actorUserId);
-      if (!actorProfile || !actorProfile.isOnboardingCompleted) {
+      const missingFields = getMissingBasicFields(actorProfile);
+      if (missingFields.length > 0) {
         throw new RegistrationIncompleteError(
-          'Mandatory registration must be completed before expressing interest or liking profiles'
+          `Complete your basic details to match and chat. Missing: ${missingFields.join(', ')}`,
+          missingFields.map((name) => ({ name, reason: 'Required' }))
         );
       }
     }
@@ -263,40 +264,43 @@ export class DiscoveryService {
         let match = db.matches.find((m) => m.user1Id === user1Id && m.user2Id === user2Id);
 
         if (!match) {
-          // Calculate score
+          // Calculate score when both users have lifestyle profiles; default to 85 otherwise (e.g. minimal basic-only profile)
           const u1Profile = db.userProfiles.get(user1Id)!;
-          const u1Life = db.lifestyleProfiles.get(user1Id)!;
+          const u1Life = db.lifestyleProfiles.get(user1Id);
           const u2Profile = db.userProfiles.get(user2Id)!;
-          const u2Life = db.lifestyleProfiles.get(user2Id)!;
+          const u2Life = db.lifestyleProfiles.get(user2Id);
 
-          const comp = ScoringEngine.calculateCompatibility(
-            {
-              userId: user1Id,
-              displayName: u1Profile.displayName,
-              gender: u1Profile.gender,
-              preferredGender: u1Profile.preferredGender,
-              modality: u1Profile.modality,
-              minBudget: u1Profile.minBudget,
-              maxBudget: u1Profile.maxBudget,
-            },
-            u1Life,
-            {
-              userId: user2Id,
-              displayName: u2Profile.displayName,
-              gender: u2Profile.gender,
-              preferredGender: u2Profile.preferredGender,
-              modality: u2Profile.modality,
-              minBudget: u2Profile.minBudget,
-              maxBudget: u2Profile.maxBudget,
-            },
-            u2Life
-          );
+          let compatibilityScore = 85;
+          if (u1Profile && u2Profile && u1Life && u2Life) {
+            compatibilityScore = ScoringEngine.calculateCompatibility(
+              {
+                userId: user1Id,
+                displayName: u1Profile.displayName,
+                gender: u1Profile.gender,
+                preferredGender: u1Profile.preferredGender,
+                modality: u1Profile.modality,
+                minBudget: u1Profile.minBudget,
+                maxBudget: u1Profile.maxBudget,
+              },
+              u1Life,
+              {
+                userId: user2Id,
+                displayName: u2Profile.displayName,
+                gender: u2Profile.gender,
+                preferredGender: u2Profile.preferredGender,
+                modality: u2Profile.modality,
+                minBudget: u2Profile.minBudget,
+                maxBudget: u2Profile.maxBudget,
+              },
+              u2Life
+            ).overallScore;
+          }
 
           match = {
             id: crypto.randomUUID(),
             user1Id,
             user2Id,
-            compatibilityScore: comp.overallScore,
+            compatibilityScore,
             status: 'ACTIVE',
             matchedAt: new Date(),
             updatedAt: new Date(),

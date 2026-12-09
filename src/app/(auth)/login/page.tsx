@@ -118,14 +118,10 @@ export default function LoginPage() {
     <div className="flex-1 flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-modal text-left">
         {/* Brand Banner */}
-        <div className="flex items-center gap-2.5 mb-6">
-          <div className="w-10 h-10 rounded-2xl bg-teal-600 flex items-center justify-center text-white font-extrabold text-xl shadow-xs">
-            F
-          </div>
-          <div>
-            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">Buddy</h1>
-            <p className="text-xs text-slate-500 font-medium">Trivandrum Lifestyle Compatibility</p>
-          </div>
+        <div className="flex flex-col items-start gap-1.5 mb-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo/buddy-logo.svg" alt="buddy" className="h-8 w-auto" />
+          <p className="text-xs text-slate-500 font-medium">Trivandrum Lifestyle Compatibility</p>
         </div>
 
         {/* Feedback Alerts */}
@@ -136,7 +132,7 @@ export default function LoginPage() {
         )}
 
         {successMessage && (
-          <div role="status" className="mb-4 p-3.5 bg-teal-50 border border-teal-200 rounded-xl text-teal-800 text-xs font-semibold">
+          <div role="status" className="mb-4 p-3.5 bg-brand-tint border border-brand-primary/25 rounded-xl text-brand-tint-text text-xs font-semibold">
             {successMessage}
           </div>
         )}
@@ -169,7 +165,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setAuthStep('INSTITUTION_INPUT')}
-                className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+                className="text-xs font-semibold text-brand-tint-text hover:underline"
               >
                 Verify Work or College domain email instead &gt;
               </button>
@@ -183,7 +179,7 @@ export default function LoginPage() {
             <div>
               <h2 className="text-lg font-bold text-slate-900">Enter Verification Code</h2>
               <p className="text-xs text-slate-500 mt-1">
-                Sent to <strong className="text-slate-800">{phoneNumber}</strong>. (Demo OTP: <strong className="text-teal-700">123456</strong>)
+                Sent to <strong className="text-slate-800">{phoneNumber}</strong>. (Demo OTP: <strong className="text-brand-tint-text">123456</strong>)
               </p>
             </div>
 
@@ -214,7 +210,7 @@ export default function LoginPage() {
                 type="button"
                 disabled={resendTimer > 0}
                 onClick={handleSendOtp}
-                className={resendTimer > 0 ? 'text-slate-400 cursor-not-allowed' : 'text-teal-700 font-bold'}
+                className={resendTimer > 0 ? 'text-slate-400 cursor-not-allowed' : 'text-brand-tint-text font-bold'}
               >
                 {resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend OTP'}
               </button>

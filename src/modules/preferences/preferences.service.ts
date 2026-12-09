@@ -1,6 +1,6 @@
 import { db } from '../../database/in-memory-db.ts';
 import { NotFoundError } from '../../common/errors/problem-details.ts';
-import type { LifestyleProfile } from '../matching/matching.types.ts';
+import type { LifestyleProfile, UserPreferences } from '../matching/matching.types.ts';
 
 export class PreferencesService {
   static getLifestyle(userId: string): LifestyleProfile {
@@ -33,6 +33,115 @@ export class PreferencesService {
     };
 
     db.lifestyleProfiles.set(userId, lifestyle);
+
+    // Migration helper: If user had dealbreakers set in their lifestyle update,
+    // automatically migrate them into their UserPreferences record
+    this.syncDealbreakersToPreferences(userId, lifestyle);
+
     return lifestyle;
+  }
+
+  static getPreferences(userId: string): UserPreferences {
+    let pref = db.userPreferences.get(userId);
+    if (!pref) {
+      pref = this.migrateFromProfileAndLifestyle(userId);
+      db.userPreferences.set(userId, pref);
+    }
+    return pref;
+  }
+
+  static updatePreferences(userId: string, data: Partial<UserPreferences>): UserPreferences {
+    const current = this.getPreferences(userId);
+    const updated: UserPreferences = {
+      ...current,
+      ...data,
+      userId,
+      updatedAt: new Date(),
+    };
+    db.userPreferences.set(userId, updated);
+    return updated;
+  }
+
+  static migrateFromProfileAndLifestyle(userId: string): UserPreferences {
+    const profile = db.userProfiles.get(userId);
+    const lifestyle = db.lifestyleProfiles.get(userId);
+
+    const pref: UserPreferences = {
+      userId,
+      preferredGender: profile?.preferredGender || 'ANY',
+      updatedAt: new Date(),
+    };
+
+    if (lifestyle) {
+      // Migrate former substances dealbreaker
+      if (lifestyle.substances?.isDealbreaker && lifestyle.substances.smokingHabit) {
+        pref.smokingHabits = [lifestyle.substances.smokingHabit];
+      }
+      // Migrate former dietary dealbreaker
+      if (lifestyle.dietary?.isDealbreaker) {
+        if (lifestyle.dietary.kitchenPolicy === 'VEG_ONLY_KITCHEN' || lifestyle.dietary.dietType === 'STRICT_VEGETARIAN') {
+          pref.dietaryTypes = ['STRICT_VEGETARIAN', 'EGGETARIAN'];
+        } else if (lifestyle.dietary.dietType) {
+          pref.dietaryTypes = [lifestyle.dietary.dietType];
+        }
+      }
+      // Migrate former sleep dealbreaker
+      if (lifestyle.sleep?.isDealbreaker && lifestyle.sleep.sleepPattern) {
+        pref.sleepPatterns = [lifestyle.sleep.sleepPattern];
+      }
+      // Migrate former cleanliness dealbreaker
+      if (lifestyle.cleanliness?.isDealbreaker && lifestyle.cleanliness.cleanlinessLevel) {
+        pref.cleanlinessLevels = [lifestyle.cleanliness.cleanlinessLevel];
+      }
+      // Migrate former household vibe dealbreaker
+      if (lifestyle.household?.isDealbreaker && lifestyle.household.householdVibe) {
+        pref.householdVibes = [lifestyle.household.householdVibe];
+      }
+      // Migrate former guest frequency dealbreaker
+      if (lifestyle.social?.isDealbreaker && lifestyle.social.guestFrequency) {
+        pref.guestFrequencies = [lifestyle.social.guestFrequency];
+      }
+    }
+
+    return pref;
+  }
+
+  static syncDealbreakersToPreferences(userId: string, lifestyle: LifestyleProfile): void {
+    const pref = this.getPreferences(userId);
+    let changed = false;
+
+    if (lifestyle.substances?.isDealbreaker && lifestyle.substances.smokingHabit) {
+      pref.smokingHabits = [lifestyle.substances.smokingHabit];
+      changed = true;
+    }
+    if (lifestyle.dietary?.isDealbreaker) {
+      if (lifestyle.dietary.kitchenPolicy === 'VEG_ONLY_KITCHEN' || lifestyle.dietary.dietType === 'STRICT_VEGETARIAN') {
+        pref.dietaryTypes = ['STRICT_VEGETARIAN', 'EGGETARIAN'];
+      } else if (lifestyle.dietary.dietType) {
+        pref.dietaryTypes = [lifestyle.dietary.dietType];
+      }
+      changed = true;
+    }
+    if (lifestyle.sleep?.isDealbreaker && lifestyle.sleep.sleepPattern) {
+      pref.sleepPatterns = [lifestyle.sleep.sleepPattern];
+      changed = true;
+    }
+    if (lifestyle.cleanliness?.isDealbreaker && lifestyle.cleanliness.cleanlinessLevel) {
+      pref.cleanlinessLevels = [lifestyle.cleanliness.cleanlinessLevel];
+      changed = true;
+    }
+    if (lifestyle.household?.isDealbreaker && lifestyle.household.householdVibe) {
+      pref.householdVibes = [lifestyle.household.householdVibe];
+      changed = true;
+    }
+    if (lifestyle.social?.isDealbreaker && lifestyle.social.guestFrequency) {
+      pref.guestFrequencies = [lifestyle.social.guestFrequency];
+      changed = true;
+    }
+
+    if (changed) {
+      pref.updatedAt = new Date();
+      db.userPreferences.set(userId, pref);
+    }
   }
 }

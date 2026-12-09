@@ -3,35 +3,38 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api/client';
+import { isRoomLive } from '@/lib/profile-progress';
 import {
   UserProfileResponse,
   LifestyleProfileResponse,
-  CreateRoomListingRequest,
+  RoomListingResponse,
 } from '@/lib/api/types';
 import { formatINR, getModalityLabel, getSuburbLabel } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 import { TrustBadge } from '@/components/ui/Badge';
 import { Tabs } from '@/components/ui/Tabs';
 import { Button } from '@/components/ui/Button';
-import { RoomListingManager } from '@/components/features/RoomListingManager';
 
 export default function ProfilePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfileResponse | null>(null);
   const [lifestyle, setLifestyle] = useState<LifestyleProfileResponse | null>(null);
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'LIFESTYLE' | 'ROOM_LISTING'>('OVERVIEW');
+  const [room, setRoom] = useState<RoomListingResponse | null>(null);
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'LIFESTYLE'>('OVERVIEW');
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     const fetchProfile = async () => {
       setIsLoading(true);
       try {
-        const [prof, life] = await Promise.all([
+        const [prof, life, roomRes] = await Promise.all([
           api.getMyProfile(),
           api.getMyLifestyle(),
+          fetch('/api/v1/profiles/me/room').then((r) => (r.ok ? r.json() : null)).catch(() => null),
         ]);
         setProfile(prof);
         setLifestyle(life);
+        if (roomRes && roomRes.room) setRoom(roomRes.room);
       } catch {
         // Fallback
       } finally {
@@ -40,10 +43,6 @@ export default function ProfilePage() {
     };
     fetchProfile();
   }, []);
-
-  const handleSaveRoomListing = async (data: CreateRoomListingRequest) => {
-    await api.createRoomListing(data);
-  };
 
   if (isLoading || !profile) {
     return (
@@ -59,7 +58,6 @@ export default function ProfilePage() {
   const tabs = [
     { id: 'OVERVIEW', label: 'Overview' },
     { id: 'LIFESTYLE', label: '7-Vector Habits' },
-    { id: 'ROOM_LISTING', label: 'My Room Listing' },
   ];
 
   return (
@@ -79,9 +77,6 @@ export default function ProfilePage() {
               <h1 className="text-2xl font-bold text-slate-900">
                 {profile.displayName}, {profile.age}
               </h1>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
-                {profile.occupation} • {profile.collegeOrCompany}
-              </p>
             </div>
             <TrustBadge
               type={profile.verificationBadge}
@@ -90,7 +85,7 @@ export default function ProfilePage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-3">
-            <span className="text-xs font-bold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+            <span className="text-xs font-bold px-3 py-1 rounded-full bg-brand-tint text-brand-tint-text border border-brand-primary/25">
               {modalityInfo.badge}
             </span>
             <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
@@ -182,7 +177,7 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => router.push('/setup')}
-              className="text-xs font-bold text-teal-700 hover:text-teal-800"
+              className="text-xs font-bold text-brand-tint-text hover:underline"
             >
               Edit Preferences &gt;
             </button>
@@ -193,26 +188,16 @@ export default function ProfilePage() {
               <span className="text-slate-400 font-bold uppercase text-[10px]">1. Sleep Chronotype</span>
               <p className="font-bold text-slate-900">{lifestyle.sleep.pattern.replace('_', ' ')}</p>
               <p className="text-slate-500">Noise: {lifestyle.sleep.noiseSensitivity.replace('_', ' ')}</p>
-              {lifestyle.sleep.isDealbreaker && (
-                <span className="inline-block text-[10px] font-bold text-coral-700 bg-coral-50 px-2 py-0.5 rounded">
-                  Non-Negotiable Dealbreaker
-                </span>
-              )}
             </div>
 
             <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
-              <span className="text-slate-400 font-bold uppercase text-[10px]">2. Cleanliness Standard</span>
+              <span className="text-slate-400 font-bold uppercase text-[10px]">2. Cleanliness</span>
               <p className="font-bold text-slate-900">{lifestyle.cleanliness.level} Level</p>
               <p className="text-slate-500">Dishes: {lifestyle.cleanliness.sinkRule.replace('_', ' ')}</p>
-              {lifestyle.cleanliness.isDealbreaker && (
-                <span className="inline-block text-[10px] font-bold text-coral-700 bg-coral-50 px-2 py-0.5 rounded">
-                  Non-Negotiable Dealbreaker
-                </span>
-              )}
             </div>
 
             <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
-              <span className="text-slate-400 font-bold uppercase text-[10px]">3. Dietary Policy</span>
+              <span className="text-slate-400 font-bold uppercase text-[10px]">3. Diet</span>
               <p className="font-bold text-slate-900">{lifestyle.dietary.dietType.replace('_', ' ')}</p>
               <p className="text-slate-500">{lifestyle.dietary.kitchenPolicy.replace(/_/g, ' ')}</p>
             </div>
@@ -220,11 +205,6 @@ export default function ProfilePage() {
             <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
               <span className="text-slate-400 font-bold uppercase text-[10px]">4. Substances (Smoking)</span>
               <p className="font-bold text-slate-900">{lifestyle.substances.smokingHabit.replace(/_/g, ' ')}</p>
-              {lifestyle.substances.isDealbreaker && (
-                <span className="inline-block text-[10px] font-bold text-coral-700 bg-coral-50 px-2 py-0.5 rounded">
-                  Strict Smoke-Free Dealbreaker
-                </span>
-              )}
             </div>
 
             <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
@@ -242,19 +222,55 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* TAB 3: Room Listing Manager */}
-      {activeTab === 'ROOM_LISTING' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Manage Your Room Listing</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              If you have a vacant room in your flat (Modality 1 or 3), specify rent and amenities here.
-            </p>
-          </div>
-
-          <RoomListingManager onSave={handleSaveRoomListing} />
+      {profile.modality === 'MODALITY_1' && !isRoomLive(room) && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span>
+            Your living modality is &ldquo;I have a room&rdquo;, but your room is not live yet. Fix your room details or update your living modality.
+          </span>
+          <button
+            type="button"
+            onClick={() => router.push('/profile/room')}
+            className="font-extrabold underline text-rose-800"
+          >
+            Fix room details →
+          </button>
         </div>
       )}
+
+      {/* Room Details Entry */}
+      <button
+        type="button"
+        onClick={() => router.push('/profile/room')}
+        aria-label={isRoomLive(room) ? 'Edit room details' : 'Add room details'}
+        className="w-full text-left bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex items-center justify-between gap-4 hover:border-slate-300 transition-colors cursor-pointer"
+      >
+        <div>
+          <h2 className="text-sm font-bold text-slate-900">Room details</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Share your room specifications, photos, furnishings, and parking if you have a room.
+          </p>
+        </div>
+        <span
+          aria-hidden="true"
+          className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center shrink-0"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </span>
+      </button>
     </div>
   );
 }

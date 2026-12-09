@@ -21,6 +21,8 @@ export interface UpdateProfileRequest {
   moveInFlexibility: MoveInFlexibility;
   preferredSuburbs: TrivandrumSuburb[];
   isOnboardingCompleted?: boolean;
+  registrationWizardDismissed?: boolean;
+  interests?: string[];
 }
 
 export interface ProfilePhotoResponse {
@@ -48,7 +50,9 @@ export interface UserProfileResponse {
   verificationBadge: VerificationBadge;
   avatarUrl?: string;
   isOnboardingCompleted: boolean;
+  registrationWizardDismissed?: boolean;
   preferredSuburbs: TrivandrumSuburb[];
+  interests?: string[];
   photos: ProfilePhotoResponse[];
   createdAt: string;
   updatedAt: string;

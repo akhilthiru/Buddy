@@ -24,13 +24,13 @@ export const MatchCelebrationModal: React.FC<MatchCelebrationModalProps> = ({
     <Dialog isOpen={isOpen} onClose={onClose} className="text-center p-8 max-w-md">
       <div className="flex flex-col items-center">
         {/* Celebration sparkles icon */}
-        <div className="w-16 h-16 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center mb-4 animate-bounce">
-          <svg className="w-8 h-8 fill-teal-500" viewBox="0 0 24 24">
+        <div className="w-16 h-16 rounded-full bg-brand-tint text-brand-tint-text flex items-center justify-center mb-4 animate-bounce">
+          <svg className="w-8 h-8 fill-brand-primary" viewBox="0 0 24 24">
             <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
           </svg>
         </div>
 
-        <span className="text-xs font-black uppercase tracking-widest text-coral-600">
+        <span className="text-xs font-black uppercase tracking-widest text-brand-tint-text">
           Mutual Harmony Connected!
         </span>
         <h2 className="text-2xl font-black text-slate-900 mt-1">

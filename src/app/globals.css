@@ -4,6 +4,26 @@
 
 :root {
   --font-inter: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* BUDDY Brand Color Tokens (.agents/rules/buddy-colors.md) */
+  --brand-primary: #FF6B4A;
+  --brand-primary-hover: #FF8264;
+  --brand-primary-active: #E85A38;
+  --brand-on-primary: #111111;
+  --brand-ink: #111111;
+  --brand-tint: #FFEDE8;
+  --brand-tint-text: #9E2F14;
+  --brand-focus-ring: #FF6B4A;
+}
+
+.dark {
+  --brand-tint: #2E1612;
+  --brand-tint-text: #FF856B;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand-focus-ring);
+  outline-offset: 2px;
 }
 
 body {

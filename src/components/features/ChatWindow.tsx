@@ -142,7 +142,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 className={cn(
                   'max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-xs text-left',
                   isMe
-                    ? 'bg-teal-600 text-white rounded-tr-xs'
+                    ? 'bg-brand-primary text-brand-on-primary rounded-tr-xs'
                     : 'bg-white border border-slate-200 text-slate-800 rounded-tl-xs'
                 )}
               >
@@ -150,24 +150,24 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 <div
                   className={cn(
                     'flex items-center justify-end gap-1 text-[10px] mt-1 font-medium',
-                    isMe ? 'text-teal-100' : 'text-slate-400'
+                    isMe ? 'text-brand-on-primary/75' : 'text-slate-400'
                   )}
                 >
                   <span>{formatClockTime(message.createdAt)}</span>
                   {isMe && (
                     <span className="inline-flex">
                       {message.status === 'SENT' && (
-                        <svg className="w-3.5 h-3.5 text-teal-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <svg className="w-3.5 h-3.5 text-brand-on-primary/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
                       )}
                       {message.status === 'DELIVERED' && (
-                        <svg className="w-3.5 h-3.5 text-teal-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <svg className="w-3.5 h-3.5 text-brand-on-primary/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                           <path d="M18 6 7 17l-5-5M22 10l-7.5 7.5-2-2" />
                         </svg>
                       )}
                       {message.status === 'READ' && (
-                        <svg className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <svg className="w-3.5 h-3.5 text-brand-on-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                           <path d="M18 6 7 17l-5-5M22 10l-7.5 7.5-2-2" />
                         </svg>
                       )}
@@ -189,7 +189,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           onChange={(e) => setInputText(e.target.value)}
           placeholder={`Message ${participant.displayName}...`}
           aria-label="Write a message"
-          className="flex-1 h-11 px-4 rounded-full bg-slate-100 text-slate-800 text-sm placeholder:text-slate-400 border border-transparent focus:border-teal-500 focus:bg-white focus:outline-none transition-colors"
+          className="flex-1 h-11 px-4 rounded-full bg-slate-100 text-slate-800 text-sm placeholder:text-slate-400 border border-transparent focus:border-brand-primary focus:bg-white focus:outline-none transition-colors"
         />
         <button
           type="submit"
@@ -198,7 +198,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           className={cn(
             'w-11 h-11 rounded-full flex items-center justify-center transition-all shrink-0',
             inputText.trim()
-              ? 'bg-teal-600 text-white hover:bg-teal-700 active:scale-95 shadow-sm'
+              ? 'bg-brand-primary text-brand-on-primary hover:bg-brand-primary-hover active:scale-95 shadow-sm'
               : 'bg-slate-200 text-slate-400 cursor-not-allowed'
           )}
         >

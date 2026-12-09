@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { db, type DbMessage } from '../../database/in-memory-db.ts';
 import { ContentFilter } from './content.filter.ts';
 import { wsGateway } from './websocket.gateway.ts';
+import { isRoomLive, getMissingBasicFields } from '../../lib/profile-progress.ts';
 import {
   BadRequestError,
   ForbiddenError,
@@ -15,6 +16,17 @@ import type {
 } from './messaging.types.ts';
 
 export class MessagingService {
+  private static assertBasicDetailsComplete(userId: string): void {
+    const profile = db.userProfiles.get(userId);
+    const missingFields = getMissingBasicFields(profile);
+    if (missingFields.length > 0) {
+      throw new RegistrationIncompleteError(
+        `Complete your basic details to match and chat. Missing: ${missingFields.join(', ')}`,
+        missingFields.map((name) => ({ name, reason: 'Required' }))
+      );
+    }
+  }
+
   /**
    * Lists mutual matches for user (FR-20).
    */
@@ -29,6 +41,7 @@ export class MessagingService {
   }
 
   static listMatches(userId: string): { matches: MatchItem[]; totalCount: number } {
+    this.assertBasicDetailsComplete(userId);
     const userMatches = db.matches.filter(
       (m) => m.status === 'ACTIVE' && (m.user1Id === userId || m.user2Id === userId)
     );
@@ -37,6 +50,8 @@ export class MessagingService {
       const partnerId = m.user1Id === userId ? m.user2Id : m.user1Id;
       const partnerProfile = db.userProfiles.get(partnerId);
       const partnerLifestyle = db.lifestyleProfiles.get(partnerId);
+      const rawPartnerRoom = db.roomListings.get(partnerId);
+      const partnerRoom = rawPartnerRoom && isRoomLive(rawPartnerRoom) ? rawPartnerRoom : undefined;
       const conv = db.conversations.find((c) => c.matchId === m.id);
 
       const highlights: string[] = [];
@@ -55,20 +70,78 @@ export class MessagingService {
       const primaryPhoto = partnerProfile?.photos?.[0]?.photoUrl;
       const avatarUrl = partnerProfile?.avatarUrl || primaryPhoto;
 
+      const roomListingPayload = partnerRoom
+        ? {
+            id: partnerRoom.id,
+            userId: partnerRoom.userId,
+            roomAvailable: Boolean(partnerRoom.roomAvailable),
+            propertyType: partnerRoom.propertyType,
+            configuration: partnerRoom.configuration,
+            locationLocality: partnerRoom.locationLocality,
+            locationCity: partnerRoom.locationCity,
+            sharingCount: partnerRoom.sharingCount,
+            bathroomType: partnerRoom.bathroomType,
+            monthlyRent: partnerRoom.monthlyRent,
+            securityDeposit: partnerRoom.securityDeposit,
+            maintenanceCharges: partnerRoom.maintenanceCharges,
+            utilityBilling: partnerRoom.utilityBilling,
+            availableFrom: partnerRoom.availableFrom,
+            minimumStayMonths: partnerRoom.minimumStayMonths,
+            locationSuburb: partnerRoom.locationSuburb,
+            amenities: partnerRoom.amenities || [],
+            furnishings: partnerRoom.furnishings || [],
+            parking: partnerRoom.parking,
+            maxOccupants: partnerRoom.maxOccupants,
+            bedsAvailable: partnerRoom.bedsAvailable,
+            petsAllowed: partnerRoom.petsAllowed,
+            entryTimeType: partnerRoom.entryTimeType,
+            entryCurfewTime: partnerRoom.entryCurfewTime,
+            visitorsPolicy: partnerRoom.visitorsPolicy,
+            substancePolicy: partnerRoom.substancePolicy,
+            cookingAllowed: partnerRoom.cookingAllowed,
+            noticePeriodValue: partnerRoom.noticePeriodValue,
+            noticePeriodUnit: partnerRoom.noticePeriodUnit,
+            photos: [...(partnerRoom.photos || [])].sort((a, b) => a.orderIndex - b.orderIndex),
+          }
+        : undefined;
+
+      const lifestylePayload = partnerLifestyle
+        ? {
+            sleepPattern: partnerLifestyle.sleep?.sleepPattern,
+            cleanlinessLevel: partnerLifestyle.cleanliness?.cleanlinessLevel,
+            dietType: partnerLifestyle.dietary?.dietType,
+            smokingHabit: partnerLifestyle.substances?.smokingHabit,
+            alcoholHabit: partnerLifestyle.substances?.alcoholHabit,
+            householdVibe: (partnerLifestyle as any).household?.householdVibe,
+            guestFrequency: partnerLifestyle.social?.guestFrequency,
+            billsHabit: (partnerLifestyle as any).household?.billsHabit,
+            sharingHabit: (partnerLifestyle as any).household?.sharingHabit,
+            workMode: partnerLifestyle.work?.workMode,
+          }
+        : undefined;
+
       const candidateObj = {
         userId: partnerId,
         displayName: partnerProfile ? partnerProfile.displayName : 'Buddy User',
         age,
+        gender: partnerProfile?.gender,
         occupation: partnerProfile?.occupation,
         collegeOrCompany: partnerProfile?.collegeOrCompany,
         bio: partnerProfile?.bio,
         modality: partnerProfile?.modality,
+        preferredGender: partnerProfile?.preferredGender,
+        moveInFlexibility: partnerProfile?.moveInFlexibility,
         verificationBadge: partnerProfile?.verificationBadge,
         preferredSuburbs: partnerProfile?.preferredSuburbs || [],
+        minBudget: partnerProfile?.minBudget,
         maxBudget: partnerProfile?.maxBudget,
+        interests: partnerProfile?.interests || [],
+        lifestyle: lifestylePayload,
         photos: partnerProfile?.photos || [],
         topHighlights: highlights.slice(0, 3),
         avatarUrl,
+        hasRoom: Boolean(partnerRoom),
+        roomListing: roomListingPayload,
       };
 
       return {
@@ -80,15 +153,23 @@ export class MessagingService {
         matchedAt: m.matchedAt.toISOString(),
         conversationId: conv ? conv.id : '',
         age,
+        gender: partnerProfile?.gender,
         occupation: partnerProfile?.occupation,
         collegeOrCompany: partnerProfile?.collegeOrCompany,
         bio: partnerProfile?.bio,
         modality: partnerProfile?.modality,
+        preferredGender: partnerProfile?.preferredGender,
+        moveInFlexibility: partnerProfile?.moveInFlexibility,
         verificationBadge: partnerProfile?.verificationBadge,
         preferredSuburbs: partnerProfile?.preferredSuburbs,
+        minBudget: partnerProfile?.minBudget,
         maxBudget: partnerProfile?.maxBudget,
+        interests: partnerProfile?.interests || [],
+        lifestyle: lifestylePayload,
         topHighlights: highlights.slice(0, 3),
         photos: partnerProfile?.photos,
+        hasRoom: Boolean(partnerRoom),
+        roomListing: roomListingPayload,
         candidate: candidateObj,
       };
     });
@@ -100,31 +181,47 @@ export class MessagingService {
   }
 
   /**
-   * Unmatches a partner and terminates the active conversation (FR-24).
+   * Unmatches a partner: deletes the match record, terminates the conversation
+   * (removing it from both users' lists & disabling messaging), and notifies both users live.
    */
-  static unmatch(userId: string, matchId: string): void {
-    const match = db.matches.find((m) => m.id === matchId);
-    if (!match) {
+  static unmatch(userId: string, matchId: string): { matchId: string; conversationId?: string } {
+    const matchIndex = db.matches.findIndex((m) => m.id === matchId);
+    if (matchIndex === -1) {
       throw new NotFoundError('Match not found');
     }
 
+    const match = db.matches[matchIndex];
     if (match.user1Id !== userId && match.user2Id !== userId) {
       throw new ForbiddenError('You are not a participant in this match');
     }
 
-    match.status = 'UNMATCHED';
-    match.unmatchedAt = new Date();
+    const partnerId = match.user1Id === userId ? match.user2Id : match.user1Id;
+    db.matches.splice(matchIndex, 1);
 
-    const conv = db.conversations.find((c) => c.matchId === match.id);
+    const conv = db.conversations.find(
+      (c) =>
+        c.matchId === match.id ||
+        ((c.user1Id === match.user1Id && c.user2Id === match.user2Id) ||
+          (c.user1Id === match.user2Id && c.user2Id === match.user1Id))
+    );
     if (conv) {
       conv.status = 'TERMINATED';
+      conv.matchId = '';
+      conv.updatedAt = new Date();
     }
+
+    const payload = { matchId: match.id, conversationId: conv ? conv.id : '' };
+    wsGateway.sendToUser(userId, 'MATCH_UNMATCHED', payload);
+    wsGateway.sendToUser(partnerId, 'MATCH_UNMATCHED', payload);
+
+    return { matchId: match.id, conversationId: conv?.id };
   }
 
   /**
-   * Lists conversations for the user with unread counters (FR-22, FR-24).
+   * Lists active conversations for the user with unread counters (FR-22, FR-24).
    */
   static listConversations(userId: string): ConversationItem[] {
+    this.assertBasicDetailsComplete(userId);
     const userConvs = db.conversations
       .filter((c) => c.status !== 'TERMINATED' && (c.user1Id === userId || c.user2Id === userId))
       .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime());
@@ -132,6 +229,8 @@ export class MessagingService {
     return userConvs.map((conv) => {
       const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
       const partnerProfile = db.userProfiles.get(partnerId);
+      const primaryPhoto = partnerProfile?.photos?.[0]?.photoUrl;
+      const avatarUrl = partnerProfile?.avatarUrl || primaryPhoto;
 
       // Last message
       const messages = db.messages
@@ -139,7 +238,7 @@ export class MessagingService {
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const lastMsg = messages[0];
 
-      // Unread count
+      // Unread count (only incoming messages not yet READ)
       const unreadCount = db.messages.filter(
         (m) => m.conversationId === conv.id && m.senderUserId !== userId && m.status !== 'READ'
       ).length;
@@ -150,8 +249,9 @@ export class MessagingService {
         participant: {
           id: partnerId,
           displayName: partnerProfile ? partnerProfile.displayName : 'Buddy User',
-          avatarUrl: partnerProfile?.avatarUrl,
+          avatarUrl,
           verificationBadge: partnerProfile ? partnerProfile.verificationBadge : 'UNVERIFIED',
+          isOnline: wsGateway.isUserOnline(partnerId),
         },
         lastMessage: lastMsg
           ? {
@@ -170,6 +270,75 @@ export class MessagingService {
         unreadCount,
       };
     });
+  }
+
+  /**
+   * Upgrades pending SENT messages addressed to `userId` to DELIVERED on socket connect.
+   */
+  static markDeliveredForUser(userId: string): boolean {
+    let changed = false;
+    const activeConvs = db.conversations.filter(
+      (c) => c.status === 'ACTIVE' && (c.user1Id === userId || c.user2Id === userId)
+    );
+    for (const conv of activeConvs) {
+      const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
+      const deliveredIds: string[] = [];
+      for (const m of db.messages) {
+        if (m.conversationId === conv.id && m.senderUserId === partnerId && m.status === 'SENT') {
+          m.status = 'DELIVERED';
+          deliveredIds.push(m.id);
+          changed = true;
+        }
+      }
+      if (deliveredIds.length > 0) {
+        wsGateway.sendToUser(partnerId, 'MESSAGE_DELIVERED', {
+          conversationId: conv.id,
+          messageIds: deliveredIds,
+        });
+      }
+    }
+    return changed;
+  }
+
+  /**
+   * Marks incoming messages in a conversation as READ and notifies the sender live.
+   */
+  static markConversationRead(
+    conversationId: string,
+    userId: string
+  ): { updatedCount: number; messageIds: string[]; readAt: string } {
+    const conv = db.conversations.find((c) => c.id === conversationId);
+    if (!conv) {
+      throw new NotFoundError('Conversation not found');
+    }
+    if (conv.user1Id !== userId && conv.user2Id !== userId) {
+      throw new ForbiddenError('You are not a participant in this conversation');
+    }
+    this.assertBasicDetailsComplete(userId);
+
+    const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
+    const now = new Date();
+    const messageIds: string[] = [];
+
+    for (const m of db.messages) {
+      if (m.conversationId === conversationId && m.senderUserId !== userId && m.status !== 'READ') {
+        m.status = 'READ';
+        m.readAt = now;
+        messageIds.push(m.id);
+      }
+    }
+
+    const readAtIso = now.toISOString();
+    if (messageIds.length > 0) {
+      wsGateway.sendToUser(partnerId, 'MESSAGE_READ', {
+        conversationId,
+        messageIds,
+        readAt: readAtIso,
+        readerUserId: userId,
+      });
+    }
+
+    return { updatedCount: messageIds.length, messageIds, readAt: readAtIso };
   }
 
   /**
@@ -196,12 +365,7 @@ export class MessagingService {
       throw new ForbiddenError('You are not a participant in this conversation');
     }
 
-    const senderProfile = db.userProfiles.get(senderUserId);
-    if (!senderProfile || !senderProfile.isOnboardingCompleted) {
-      throw new RegistrationIncompleteError(
-        'Mandatory registration must be completed before sending messages'
-      );
-    }
+    this.assertBasicDetailsComplete(senderUserId);
 
     if (conv.status !== 'ACTIVE') {
       throw new ForbiddenError(
@@ -242,10 +406,11 @@ export class MessagingService {
       warningNotice: message.warningNotice,
     };
 
-    // Real-time dispatch via WebSocket
+    // Real-time dispatch via WebSocket to recipient and other open tabs of sender
     if (isRecipientOnline) {
       wsGateway.sendToUser(recipientUserId, 'NEW_MESSAGE', chatItem);
     }
+    wsGateway.sendToUser(senderUserId, 'NEW_MESSAGE', chatItem);
 
     return chatItem;
   }
@@ -257,28 +422,12 @@ export class MessagingService {
     conversationId: string,
     userId: string,
     limit = 50
-  ): { messages: ChatMessageItem[]; hasMore: boolean } {
-    const conv = db.conversations.find((c) => c.id === conversationId);
-    if (!conv) {
-      throw new NotFoundError('Conversation not found');
-    }
-
-    if (conv.user1Id !== userId && conv.user2Id !== userId) {
-      throw new ForbiddenError('You are not a participant in this conversation');
-    }
+  ): { messages: ChatMessageItem[]; hasMore: boolean; markedReadCount?: number } {
+    const readRes = this.markConversationRead(conversationId, userId);
 
     const convMessages = db.messages
       .filter((m) => m.conversationId === conversationId)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-
-    const now = new Date();
-    // Mark unread messages sent by partner as READ
-    for (const m of convMessages) {
-      if (m.senderUserId !== userId && m.status !== 'READ') {
-        m.status = 'READ';
-        m.readAt = now;
-      }
-    }
 
     const paginated = convMessages.slice(-limit);
 
@@ -294,6 +443,7 @@ export class MessagingService {
         warningNotice: m.warningNotice,
       })),
       hasMore: convMessages.length > limit,
+      markedReadCount: readRes.updatedCount,
     };
   }
 
@@ -309,6 +459,8 @@ export class MessagingService {
     if (conv.user1Id !== userId && conv.user2Id !== userId) {
       throw new ForbiddenError('You are not a participant in this conversation');
     }
+
+    this.assertBasicDetailsComplete(userId);
 
     conv.status = 'ARCHIVED';
   }

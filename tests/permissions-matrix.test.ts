@@ -236,14 +236,15 @@ describe('Buddy Access Control & Match Interaction Permissions Matrix', () => {
       assert.strictEqual(resPass.body.isMutualMatch, false);
     });
 
-    it('CRIT-06: Incomplete user CANNOT express interest or swipe right (LIKE returns 403 Forbidden)', async () => {
+    it('CRIT-06: User missing any of the 4 required Express Interest fields CANNOT swipe right (LIKE returns 403)', async () => {
       const resLike = await request('POST', '/api/v1/discovery/swipe', {
         headers: { Authorization: `Bearer ${incompleteUserToken}` },
         body: { candidateUserId: completeCandidateUserId, action: 'LIKE' },
       });
       assert.strictEqual(resLike.statusCode, 403);
       assert.strictEqual(resLike.body.title, 'Registration Incomplete');
-      assert.ok(resLike.body.detail.includes('Mandatory registration must be completed'));
+      assert.ok(resLike.body.detail.includes('Complete your basic details to match and chat.'));
+      assert.ok(resLike.body.detail.includes('photo'));
     });
 
     it('CRIT-07: Incomplete user CANNOT send messages (returns 403 Forbidden)', async () => {
@@ -265,14 +266,14 @@ describe('Buddy Access Control & Match Interaction Permissions Matrix', () => {
       });
       assert.strictEqual(resMsg.statusCode, 403);
       assert.strictEqual(resMsg.body.title, 'Registration Incomplete');
-      assert.ok(resMsg.body.detail.includes('Mandatory registration must be completed'));
+      assert.ok(resMsg.body.detail.includes('Complete your basic details to match and chat.'));
     });
 
     // ==========================================
     // STATE 3: COMPLETING REGISTRATION UNLOCKS INTERACTIONS
     // ==========================================
-    it('CRIT-08: Completing mandatory registration unlocks positive interest (LIKE) and messaging', async () => {
-      // User completes mandatory registration
+    it('CRIT-08: Completing required fields & registration unlocks positive interest (LIKE) and messaging', async () => {
+      // User completes mandatory registration and adds profile photo
       UsersService.updateProfile(incompleteUserId, {
         displayName: 'Now Complete User',
         gender: 'FEMALE',
@@ -286,6 +287,7 @@ describe('Buddy Access Control & Match Interaction Permissions Matrix', () => {
         preferredSuburbs: ['KARIAVATTOM'],
         isOnboardingCompleted: true,
       });
+      UsersService.addPhoto(incompleteUserId, 'https://example.com/photos/complete-user.jpg', 0, true);
 
       // Now LIKE swipe MUST succeed!
       const resLike = await request('POST', '/api/v1/discovery/swipe', {

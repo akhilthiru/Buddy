@@ -38,7 +38,31 @@ export type OvernightGuestPolicy = 'NO_OVERNIGHT' | 'SAME_GENDER_ONLY' | 'PARTNE
 export type PartyPreference = 'NEVER_AT_HOME' | 'OCCASIONAL_WEEKENDS' | 'FREQUENT';
 
 export type SmokingHabit = 'NON_SMOKER_STRICT' | 'BALCONY_ONLY' | 'SMOKER';
-export type AlcoholHabit = 'TEETOTALER' | 'SOCIAL_DRINKER' | 'REGULAR';
+export type AlcoholHabit =
+  | 'TEETOTALER'
+  | 'SOCIAL_DRINKER'
+  | 'REGULAR'
+  | 'DONT_DRINK'
+  | 'RARELY'
+  | 'SOCIALLY'
+  | 'REGULARLY'
+  | 'CUTTING_DOWN'
+  | 'PREFER_NOT_TO_SAY';
+
+export type BillsHabit =
+  | 'SPLIT_EVERYTHING'
+  | 'SPLIT_FAIRLY'
+  | 'TAKE_TURNS'
+  | 'PAY_FOR_MYSELF'
+  | 'FLEXIBLE'
+  | 'PREFER_NOT_TO_SAY';
+
+export type SharingHabit =
+  | 'SHARE_FREELY'
+  | 'SHARE_AND_SPLIT'
+  | 'SHARE_SOME'
+  | 'KEEP_SEPARATE'
+  | 'PREFER_NOT_TO_SAY';
 
 export type RentPaymentHabit = 'STRICT_1ST_OF_MONTH' | 'BEFORE_5TH' | 'FLEXIBLE';
 export type AcBillSplit = 'EQUAL_SPLIT' | 'PROPORTIONAL_TO_USAGE';
@@ -60,53 +84,71 @@ export interface HouseholdPreferences {
   privacyPreference?: PrivacyPreference;
   soundEnvironment?: SoundEnvironment;
   petPreference?: PetPreference;
+  billsHabit?: BillsHabit;
+  sharingHabit?: SharingHabit;
 }
 
 export interface SleepVector {
   sleepPattern: SleepPattern;
   shiftSchedule: ShiftSchedule;
   noiseSensitivity: NoiseSensitivity;
-  isDealbreaker: boolean;
+  isDealbreaker?: boolean;
 }
 
 export interface CleanlinessVector {
   cleanlinessLevel: CleanlinessLevel;
   kitchenSinkRule: KitchenSinkRule;
   maidPreference: MaidPreference;
-  isDealbreaker: boolean;
+  isDealbreaker?: boolean;
 }
 
 export interface DietaryVector {
   dietType: DietType;
   kitchenPolicy: KitchenPolicy;
-  isDealbreaker: boolean;
+  isDealbreaker?: boolean;
 }
 
 export interface SocialVector {
   guestFrequency: GuestFrequency;
   overnightGuestPolicy: OvernightGuestPolicy;
   partyPreference: PartyPreference;
-  isDealbreaker: boolean;
+  isDealbreaker?: boolean;
 }
 
 export interface SubstancesVector {
   smokingHabit: SmokingHabit;
   alcoholHabit: AlcoholHabit;
-  isDealbreaker: boolean;
+  isDealbreaker?: boolean;
 }
 
 export interface FinancialVector {
   rentPaymentHabit: RentPaymentHabit;
   acBillSplit: AcBillSplit;
   groceryTracking: GroceryTracking;
-  isDealbreaker: boolean;
+  isDealbreaker?: boolean;
 }
 
 export interface WorkVector {
   workMode: WorkMode;
   callFrequency: CallFrequency;
   workspacePreference: WorkspacePreference;
-  isDealbreaker: boolean;
+  isDealbreaker?: boolean;
+}
+
+export interface UserPreferences {
+  userId: string;
+  preferredGender?: PreferredGenderType;
+  preferredSuburbs?: TrivandrumSuburb[];
+  maxBudget?: number;
+  minBudget?: number;
+  modalities?: DiscoveryModality[];
+  smokingHabits?: SmokingHabit[];
+  dietaryTypes?: DietType[];
+  sleepPatterns?: SleepPattern[];
+  cleanlinessLevels?: CleanlinessLevel[];
+  householdVibes?: HouseholdVibe[];
+  guestFrequencies?: GuestFrequency[];
+  updatedAt?: Date;
 }
 
 export interface LifestyleProfile {
@@ -132,6 +174,7 @@ export interface UserProfileSummary {
   status?: UserStatus;
   preferredSuburbs?: TrivandrumSuburb[];
   verificationBadge?: VerificationBadge;
+  interests?: string[];
 }
 
 export type AlignmentStatus = 'HIGH_ALIGNMENT' | 'MODERATE_ALIGNMENT' | 'DISCUSSION_POINT';
@@ -146,7 +189,7 @@ export interface VectorAlignmentDetail {
 
 export interface CompatibilityResult {
   overallScore: number; // 0 - 100
-  dealbreakerFailed: boolean;
+  dealbreakerFailed?: boolean;
   failedReason?: string;
   locationAffinity?: number;
   budgetAffinity?: number;

@@ -42,7 +42,9 @@ export class UsersService {
       verificationBadge: profile.verificationBadge,
       avatarUrl: profile.avatarUrl,
       isOnboardingCompleted: profile.isOnboardingCompleted,
+      registrationWizardDismissed: Boolean(profile.registrationWizardDismissed),
       preferredSuburbs: profile.preferredSuburbs,
+      interests: profile.interests || [],
       photos: profile.photos,
       createdAt: profile.createdAt.toISOString(),
       updatedAt: profile.updatedAt.toISOString(),
@@ -109,7 +111,9 @@ export class UsersService {
         moveInFlexibility: req.moveInFlexibility,
         verificationBadge: initialBadge,
         isOnboardingCompleted: isCompleted,
+        registrationWizardDismissed: Boolean(req.registrationWizardDismissed),
         preferredSuburbs: req.preferredSuburbs,
+        interests: req.interests || [],
         photos: [],
         createdAt: now,
         updatedAt: now,
@@ -129,6 +133,12 @@ export class UsersService {
       profile.moveInFlexibility = req.moveInFlexibility;
       profile.preferredSuburbs = req.preferredSuburbs;
       profile.isOnboardingCompleted = isCompleted;
+      if (typeof req.registrationWizardDismissed === 'boolean') {
+        profile.registrationWizardDismissed = req.registrationWizardDismissed;
+      }
+      if (req.interests !== undefined) {
+        profile.interests = req.interests;
+      }
       profile.updatedAt = now;
     }
 

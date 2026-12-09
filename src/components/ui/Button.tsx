@@ -2,7 +2,7 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'accent' | 'outline' | 'ghost' | 'danger' | 'emerald';
+  variant?: 'primary' | 'secondary' | 'accent' | 'outline' | 'ghost' | 'danger' | 'emerald';
   size?: 'sm' | 'md' | 'lg' | 'icon' | 'icon-lg';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
@@ -30,13 +30,15 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variants: Record<string, string> = {
       primary:
-        'bg-teal-600 text-white hover:bg-teal-700 active:bg-teal-800 focus-visible:ring-teal-500 shadow-sm',
+        'bg-brand-primary text-brand-on-primary hover:bg-brand-primary-hover active:bg-brand-primary-active focus-visible:ring-brand-focus-ring shadow-sm',
+      secondary:
+        'bg-brand-ink text-white hover:bg-brand-ink/90 active:bg-brand-ink/80 focus-visible:ring-brand-focus-ring shadow-sm',
       accent:
-        'bg-coral-500 text-white hover:bg-coral-600 active:bg-coral-700 focus-visible:ring-coral-400 shadow-sm',
+        'bg-brand-primary text-brand-on-primary hover:bg-brand-primary-hover active:bg-brand-primary-active focus-visible:ring-brand-focus-ring shadow-sm',
       outline:
-        'border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-slate-400 shadow-sm',
+        'border-2 border-brand-ink bg-white text-brand-ink hover:bg-brand-tint focus-visible:ring-brand-focus-ring shadow-sm',
       ghost:
-        'text-slate-600 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-slate-300',
+        'text-slate-600 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-brand-focus-ring',
       danger:
         'bg-rose-500 text-white hover:bg-rose-600 active:bg-rose-700 focus-visible:ring-rose-400 shadow-sm',
       emerald:

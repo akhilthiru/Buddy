@@ -6,6 +6,11 @@ node_modules/
 dist/
 build/
 .cache/
+.env
 .env.local
 .env.*.local
+.pgdata/
+uploads/
+uploads/room-photos/
+
 
