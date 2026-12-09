@@ -189,6 +189,7 @@ async function createAuthenticatedUser(
     preferredSuburbs: [profile.suburb || 'KAZHAKKOOTTAM'] as any,
   });
 
+  UsersService.addPhoto(session.user.id, `https://example.com/photos/${session.user.id}.jpg`, 0, true);
   PreferencesService.updateLifestyle(session.user.id, defaultLifestyle);
 
   return {

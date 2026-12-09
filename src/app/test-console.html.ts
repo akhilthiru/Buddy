@@ -4,33 +4,21 @@ export function renderTestConsoleHtml(): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#FF6B4A">
+  <meta property="og:image" content="/og-image.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/tokens.css">
   <title>Buddy – Local Interactive Testing Console</title>
   <style>
-    :root {
-      --primary: #0D9488;
-      --primary-dark: #0F766E;
-      --primary-light: #CCFBF1;
-      --accent: #F97316;
-      --accent-light: #FFEDD5;
-      --bg: #F8FAFC;
-      --card-bg: #FFFFFF;
-      --text: #0F172A;
-      --text-muted: #64748B;
-      --border: #E2E8F0;
-      --success: #10B981;
-      --warning: #F59E0B;
-      --danger: #EF4444;
-      --code-bg: #0F172A;
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background-color: var(--bg); color: var(--text); padding-bottom: 60px; }
-    header { background: #FFFFFF; border-bottom: 1px solid var(--border); padding: 16px 24px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 24px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
     .header-inner { max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .logo-badge { background: linear-gradient(135deg, var(--primary), var(--accent)); color: white; padding: 6px 12px; border-radius: 8px; font-weight: 800; font-size: 16px; letter-spacing: -0.5px; }
     .title-group h1 { font-size: 18px; font-weight: 700; color: var(--text); }
     .title-group p { font-size: 12px; color: var(--text-muted); }
-    .session-badge { background: var(--primary-light); color: var(--primary-dark); padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .session-badge { background: var(--brand-tint); color: var(--brand-tint-text); padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
     .session-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
 
     .container { max-width: 1200px; margin: 24px auto; padding: 0 16px; display: grid; grid-template-columns: 320px 1fr; gap: 24px; }
@@ -40,24 +28,24 @@ export function renderTestConsoleHtml(): string {
     .sidebar { display: flex; flex-direction: column; gap: 16px; }
     .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
     .card-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
-    .persona-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: white; cursor: pointer; text-align: left; transition: all 0.15s ease; margin-bottom: 8px; }
-    .persona-btn:hover { border-color: var(--primary); background: #F0FDFA; }
-    .persona-btn.active { border-color: var(--primary); background: var(--primary-light); }
+    .persona-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; text-align: left; transition: all 0.15s ease; margin-bottom: 8px; }
+    .persona-btn:hover { border-color: var(--brand-primary); background: var(--brand-tint); }
+    .persona-btn.active { border-color: var(--brand-primary); background: var(--brand-tint); }
     .persona-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
     .persona-info h4 { font-size: 14px; font-weight: 600; color: var(--text); }
     .persona-info p { font-size: 12px; color: var(--text-muted); }
     .persona-tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; margin-top: 4px; display: inline-block; }
-    .tag-m1 { background: #EFF6FF; color: #1D4ED8; }
-    .tag-m2 { background: #ECFDF5; color: #047857; }
-    .tag-m3 { background: #FFFBEB; color: #B45309; }
-    .tag-m4 { background: #FDF2F8; color: #BE185D; }
+    .tag-m1 { background: var(--info-bg); color: var(--info); }
+    .tag-m2 { background: var(--success-bg); color: var(--success); }
+    .tag-m3 { background: var(--warning-bg); color: var(--warning); }
+    .tag-m4 { background: var(--brand-tint); color: var(--brand-tint-text); }
 
     /* Main Area: Navigation Tabs */
     .main-content { display: flex; flex-direction: column; gap: 16px; }
     .tabs-nav { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
     .tab-btn { padding: 10px 16px; font-size: 14px; font-weight: 600; border: none; background: none; color: var(--text-muted); cursor: pointer; border-radius: 8px 8px 0 0; white-space: nowrap; border-bottom: 2px solid transparent; }
-    .tab-btn:hover { color: var(--primary); }
-    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: white; }
+    .tab-btn:hover { color: var(--brand-tint-text); }
+    .tab-btn.active { color: var(--brand-tint-text); border-bottom-color: var(--brand-primary); background: var(--surface); }
 
     /* Tab Content Panes */
     .tab-pane { display: none; }
@@ -67,42 +55,46 @@ export function renderTestConsoleHtml(): string {
     .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .form-group label { font-size: 13px; font-weight: 600; color: var(--text); }
     .form-group input, .form-group select, .form-group textarea { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; transition: border-color 0.15s; }
-    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15); }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--brand-primary); box-shadow: 0 0 0 3px var(--focus-ring); }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
     .btn { padding: 10px 16px; font-size: 14px; font-weight: 600; border-radius: 8px; border: none; cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-    .btn-primary { background: var(--primary); color: white; }
-    .btn-primary:hover { background: var(--primary-dark); }
-    .btn-accent { background: var(--accent); color: white; }
-    .btn-accent:hover { background: #EA580C; }
-    .btn-secondary { background: #E2E8F0; color: #334155; }
-    .btn-secondary:hover { background: #CBD5E1; }
-    .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
-    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
-    .btn-danger { background: var(--danger); color: white; }
-    .btn-danger:hover { background: #DC2626; }
+    .btn-primary { background: var(--brand-primary); color: var(--brand-on-primary); }
+    .btn-primary:hover { background: var(--brand-primary-hover); }
+    .btn-primary:active { background: var(--brand-primary-active); }
+    .btn-accent { background: var(--brand-primary); color: var(--brand-on-primary); }
+    .btn-accent:hover { background: var(--brand-primary-hover); }
+    .btn-secondary { background: var(--brand-ink); color: #FFFFFF; border: 1px solid transparent; }
+    .btn-secondary:hover { opacity: 0.88; }
+    .btn-outline { background: var(--surface); border: 1.5px solid var(--brand-ink); color: var(--brand-ink); }
+    .btn-outline:hover { background: var(--brand-tint); border-color: var(--brand-ink); color: var(--brand-ink); }
+    :root[data-theme="dark"] .btn-secondary { border-color: var(--border-strong); }
+    :root[data-theme="dark"] .btn-outline { border-color: var(--border-strong); color: var(--text); }
+    :root[data-theme="dark"] .btn-outline:hover { background: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-tint-text); }
+    .btn-danger { background: var(--danger); color: #FFFFFF; }
+    .btn-danger:hover { opacity: 0.92; }
     .btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 
     /* Response Console Box */
-    .response-box { background: var(--code-bg); color: #F1F5F9; border-radius: 10px; padding: 16px; font-family: monospace; font-size: 13px; overflow-x: auto; max-height: 380px; position: relative; }
-    .response-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px solid #334155; padding-bottom: 6px; font-size: 12px; color: #94A3B8; }
+    .response-box { background: #18181B; color: #F4F4F5; border-radius: 10px; padding: 16px; font-family: monospace; font-size: 13px; overflow-x: auto; max-height: 380px; position: relative; }
+    .response-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px solid var(--text); padding-bottom: 6px; font-size: 12px; color: var(--text-muted); }
     .status-pill { font-weight: 700; padding: 2px 6px; border-radius: 4px; }
-    .status-2xx { background: #065F46; color: #6EE7B7; }
-    .status-4xx { background: #7F1D1D; color: #FCA5A5; }
-    .status-5xx { background: #831843; color: #F9A8D4; }
+    .status-2xx { background: var(--success-bg); color: var(--success); }
+    .status-4xx { background: var(--danger-bg); color: var(--danger); }
+    .status-5xx { background: var(--danger-bg); color: var(--danger); }
 
     /* Visual Feed Cards */
     .feed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
-    .feed-card { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: white; display: flex; flex-direction: column; transition: transform 0.15s, box-shadow 0.15s; }
+    .feed-card { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; transition: transform 0.15s, box-shadow 0.15s; }
     .feed-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
     .feed-img { width: 100%; height: 160px; object-fit: cover; }
     .feed-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-    .feed-score { display: inline-flex; align-items: center; gap: 4px; background: #CCFBF1; color: #0F766E; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 20px; align-self: flex-start; }
+    .feed-score { display: inline-flex; align-items: center; gap: 4px; background: var(--primary-soft); color: var(--accent-text); font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 20px; align-self: flex-start; }
     .feed-title { font-size: 16px; font-weight: 700; }
     .feed-meta { font-size: 12px; color: var(--text-muted); }
-    .feed-bio { font-size: 13px; color: #334155; line-height: 1.4; }
+    .feed-bio { font-size: 13px; color: var(--text); line-height: 1.4; }
     .feed-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-    .chip { font-size: 11px; background: #F1F5F9; color: #475569; padding: 3px 8px; border-radius: 12px; font-weight: 500; }
+    .chip { font-size: 11px; background: var(--surface-subtle); color: var(--text-muted); padding: 3px 8px; border-radius: 12px; font-weight: 500; }
     .feed-actions { padding: 12px 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
   </style>
 </head>
@@ -111,7 +103,7 @@ export function renderTestConsoleHtml(): string {
   <header>
     <div class="header-inner">
       <div class="brand">
-        <div class="logo-badge">BUDDY</div>
+        <div class="buddy-logo-wrap"><img src="/logo/buddy-logo.svg" alt="buddy" style="height: 28px; width: auto; display: block;"></div>
         <div class="title-group">
           <h1>Local Interactive Testing Console</h1>
           <p>Thiruvananthapuram, Kerala • Verified API & Feature Harness</p>
@@ -131,14 +123,14 @@ export function renderTestConsoleHtml(): string {
       <div class="card">
         <div class="card-title">
           <span>Active Test Personas</span>
-          <span style="font-size: 11px; color: var(--primary);">1-Click Switch</span>
+          <span style="font-size: 11px; color: var(--brand-tint-text);">1-Click Switch</span>
         </div>
         <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
           Click any pre-seeded persona to inject an authenticated JWT token and inspect the app from their exact perspective.
         </p>
 
         <!-- Persona 1: Adarsh -->
-        <button class="persona-btn" onclick="switchPersona('usr_adarsh_001', 'Adarsh Nair (TCS / Modality 1)', '+919876543211')">
+        <button class="persona-btn" onclick="switchPersona('11111111-1111-4111-8111-000000000001', 'Adarsh Nair (TCS / Modality 1)', '+919876543211')">
           <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" class="persona-avatar" alt="Adarsh">
           <div class="persona-info">
             <h4>Adarsh Nair, 25</h4>
@@ -148,7 +140,7 @@ export function renderTestConsoleHtml(): string {
         </button>
 
         <!-- Persona 2: Sneha -->
-        <button class="persona-btn" onclick="switchPersona('usr_sneha_002', 'Sneha Menon (CET / Modality 2)', '+919876543212')">
+        <button class="persona-btn" onclick="switchPersona('11111111-1111-4111-8111-000000000002', 'Sneha Menon (CET / Modality 2)', '+919876543212')">
           <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" class="persona-avatar" alt="Sneha">
           <div class="persona-info">
             <h4>Sneha Menon, 23</h4>
@@ -158,7 +150,7 @@ export function renderTestConsoleHtml(): string {
         </button>
 
         <!-- Persona 3: Rahul -->
-        <button class="persona-btn" onclick="switchPersona('usr_rahul_003', 'Rahul Pillai (UST / Modality 3)', '+919876543213')">
+        <button class="persona-btn" onclick="switchPersona('11111111-1111-4111-8111-000000000003', 'Rahul Pillai (UST / Modality 3)', '+919876543213')">
           <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80" class="persona-avatar" alt="Rahul">
           <div class="persona-info">
             <h4>Rahul Pillai, 27</h4>
@@ -334,7 +326,7 @@ export function renderTestConsoleHtml(): string {
             <div class="form-group">
               <label>Vector 4: Smoking & Substances</label>
               <select id="lifeSmoke">
-                <option value="NON_SMOKER_STRICT">NON_SMOKER_STRICT (Hard dealbreaker)</option>
+                <option value="NON_SMOKER_STRICT">NON_SMOKER_STRICT (Strict Non-Smoker)</option>
                 <option value="BALCONY_ONLY">BALCONY_ONLY</option>
                 <option value="SMOKER">SMOKER</option>
               </select>
@@ -492,7 +484,7 @@ export function renderTestConsoleHtml(): string {
           <div class="form-row">
             <div class="form-group">
               <label>Candidate User ID</label>
-              <input type="text" id="aiCandidateId" value="usr_adarsh_001">
+              <input type="text" id="aiCandidateId" value="11111111-1111-4111-8111-000000000001">
             </div>
           </div>
           <div class="btn-group">
@@ -852,7 +844,7 @@ export function renderTestConsoleHtml(): string {
     }
 
     async function apiInspectAdarshRoom() {
-      await req('/api/v1/rooms/room_adarsh_001');
+      await req('/api/v1/rooms/44444444-4444-4444-8444-000000000001');
     }
 
     async function apiReportUser() {

@@ -287,17 +287,45 @@ export interface RoomPhotoItem {
   orderIndex: number;
 }
 
+export type RoomParkingEnum = 'NONE' | 'BIKE' | 'CAR' | 'BOTH';
+export type RoomPropertyEnum = 'FLAT' | 'APARTMENT' | 'INDEPENDENT_HOUSE';
+export type RoomConfigurationEnum = '1_RK' | 'STUDIO' | '1_BHK' | '2_BHK' | '3_BHK' | '4_BHK_PLUS';
+export type RoomUtilityBillingEnum = 'INCLUDED' | 'SHARED' | 'SEPARATE';
+export type RoomEntryTimeEnum = 'NONE' | 'CURFEW';
+export type RoomVisitorsPolicyEnum = 'YES' | 'NO' | 'DAY_ONLY';
+export type RoomSubstancePolicyEnum = 'ALLOWED' | 'NOT_ALLOWED';
+export type RoomNoticeUnitEnum = 'DAYS' | 'MONTHS';
+
 export interface RoomListingResponse {
   id: string;
   userId: string;
-  roomType: RoomTypeEnum;
+  roomAvailable?: boolean;
+  propertyType?: RoomPropertyEnum;
+  configuration?: RoomConfigurationEnum;
+  locationLocality?: string;
+  locationCity?: string;
   sharingCount?: number | null;
-  bathroomType: BathroomTypeEnum;
+  bathroomType?: BathroomTypeEnum;
   monthlyRent: number;
   securityDeposit: number;
+  maintenanceCharges?: number;
+  utilityBilling?: RoomUtilityBillingEnum;
   availableFrom: string; // YYYY-MM-DD
+  minimumStayMonths?: number;
   locationSuburb: TrivandrumSuburbEnum;
   amenities: string[];
+  furnishings?: string[];
+  parking?: RoomParkingEnum;
+  maxOccupants?: number;
+  bedsAvailable?: number;
+  petsAllowed?: boolean;
+  entryTimeType?: RoomEntryTimeEnum;
+  entryCurfewTime?: string;
+  visitorsPolicy?: RoomVisitorsPolicyEnum;
+  substancePolicy?: RoomSubstancePolicyEnum;
+  cookingAllowed?: boolean;
+  noticePeriodValue?: number;
+  noticePeriodUnit?: RoomNoticeUnitEnum;
   photos: RoomPhotoItem[];
 }
 
@@ -317,6 +345,7 @@ export interface DiscoveryCardItem {
     min: number;
     max: number;
   };
+  hasRoom?: boolean;
   roomListing?: RoomListingResponse;
   bio?: string;
 }
@@ -370,6 +399,8 @@ export interface MatchItem {
   modality?: DiscoveryModalityEnum;
   collegeOrCompany?: string;
   suburb?: TrivandrumSuburbEnum;
+  hasRoom?: boolean;
+  roomListing?: RoomListingResponse;
 }
 
 export interface MatchesListResponse {
@@ -425,14 +456,32 @@ export interface MessageHistoryResponse {
 // ============================================================================
 
 export interface CreateRoomListingRequest {
-  roomType: RoomTypeEnum;
+  propertyType?: RoomPropertyEnum;
+  configuration?: RoomConfigurationEnum;
+  locationLocality?: string;
+  locationCity?: string;
   sharingCount?: number;
-  bathroomType: BathroomTypeEnum;
+  bathroomType?: BathroomTypeEnum;
   monthlyRent: number;
   securityDeposit: number;
+  maintenanceCharges?: number;
+  utilityBilling?: RoomUtilityBillingEnum;
   availableFrom: string;
-  locationSuburb: TrivandrumSuburbEnum;
-  amenities: string[];
+  minimumStayMonths?: number;
+  locationSuburb?: TrivandrumSuburbEnum;
+  amenities?: string[];
+  furnishings?: string[];
+  parking?: RoomParkingEnum;
+  maxOccupants?: number;
+  bedsAvailable?: number;
+  petsAllowed?: boolean;
+  entryTimeType?: RoomEntryTimeEnum;
+  entryCurfewTime?: string;
+  visitorsPolicy?: RoomVisitorsPolicyEnum;
+  substancePolicy?: RoomSubstancePolicyEnum;
+  cookingAllowed?: boolean;
+  noticePeriodValue?: number;
+  noticePeriodUnit?: RoomNoticeUnitEnum;
 }
 
 // ============================================================================

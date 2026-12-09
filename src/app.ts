@@ -1,11 +1,16 @@
 import http from 'node:http';
+import fs from 'node:fs';
+import nodePath from 'node:path';
 import { db } from './database/in-memory-db.ts';
+import { postgresStore } from './database/postgres-store.ts';
 import { AuthService } from './modules/auth/auth.service.ts';
 import { UsersService } from './modules/users/users.service.ts';
 import { PreferencesService } from './modules/preferences/preferences.service.ts';
 import { DiscoveryService } from './modules/discovery/discovery.service.ts';
 import { MessagingService } from './modules/messaging/messaging.service.ts';
 import { ListingsService } from './modules/listings/listings.service.ts';
+import { roomPhotoStorage } from './modules/storage/photo-storage.service.ts';
+import { isRoomLive } from './lib/profile-progress.ts';
 import { SafetyService } from './modules/safety/safety.service.ts';
 import { ScoringEngine } from './modules/matching/scoring.engine.ts';
 import { geminiAIService } from './modules/ai/gemini.client.ts';
@@ -80,6 +85,9 @@ export class BuddyApp {
       }
 
       const dbUser = db.users.get(decoded.sub);
+      if (postgresStore.isEnabled() && !dbUser) {
+        throw new UnauthorizedError('User session not found; please sign in again');
+      }
       const effectiveStatus = dbUser ? dbUser.status : (decoded.status || 'ACTIVE');
 
       if (effectiveStatus === 'BANNED' || effectiveStatus === 'SUSPENDED' || effectiveStatus === 'QUARANTINED') {
@@ -118,6 +126,9 @@ export class BuddyApp {
       if (!decoded.sub) return;
 
       const dbUser = db.users.get(decoded.sub);
+      if (postgresStore.isEnabled() && !dbUser) {
+        throw new UnauthorizedError('User session not found; please sign in again');
+      }
       const effectiveStatus = dbUser ? dbUser.status : (decoded.status || 'ACTIVE');
 
       if (effectiveStatus === 'BANNED' || effectiveStatus === 'SUSPENDED' || effectiveStatus === 'QUARANTINED') {
@@ -239,19 +250,56 @@ export class BuddyApp {
     const method = req.method;
     const path = req.pathname;
 
+    let bufferedResponse: {
+      statusCode: number;
+      headers: Record<string, string | string[]>;
+      body?: string;
+    } | null = null;
+
     const json = (statusCode: number, data: unknown, extraHeaders: Record<string, string | string[]> = {}) => {
-      res.writeHead(statusCode, {
-        ...responseHeaders,
-        'Content-Type': 'application/json',
-        ...extraHeaders,
-      });
-      res.end(JSON.stringify(data));
+      bufferedResponse = {
+        statusCode,
+        headers: {
+          ...responseHeaders,
+          'Content-Type': 'application/json',
+          ...extraHeaders,
+        },
+        body: JSON.stringify(data),
+      };
     };
 
     const noContent = () => {
-      res.writeHead(204, responseHeaders);
-      res.end();
+      bufferedResponse = {
+        statusCode: 204,
+        headers: responseHeaders,
+      };
     };
+
+    await this.routeDispatch(req, res, responseHeaders, method, path, json, noContent);
+
+    if (postgresStore.isEnabled() && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      await postgresStore.syncAll(db);
+    }
+
+    if (bufferedResponse && !res.writableEnded) {
+      res.writeHead(bufferedResponse.statusCode, bufferedResponse.headers);
+      if (bufferedResponse.body !== undefined) {
+        res.end(bufferedResponse.body);
+      } else {
+        res.end();
+      }
+    }
+  }
+
+  private async routeDispatch(
+    req: HttpRequest,
+    res: http.ServerResponse,
+    responseHeaders: Record<string, string | string[]>,
+    method: string,
+    path: string,
+    json: (statusCode: number, data: unknown, extraHeaders?: Record<string, string | string[]>) => void,
+    noContent: () => void
+  ): Promise<void> {
 
     // ==========================================
     // SYSTEM & HEALTH CHECKS
@@ -272,7 +320,16 @@ export class BuddyApp {
       });
     }
 
-    if (method === 'GET' && (path === '/' || path === '/app')) {
+    const clientRoutes = new Set([
+      '/',
+      '/app',
+      '/discover',
+      '/matches',
+      '/profile',
+      '/profile/room',
+      '/preferences',
+    ]);
+    if (method === 'GET' && clientRoutes.has(path)) {
       const html = renderClientAppHtml();
       res.writeHead(200, {
         ...responseHeaders,
@@ -290,6 +347,132 @@ export class BuddyApp {
       });
       res.end(html);
       return;
+    }
+
+    // ==========================================
+    // PWA STATIC ASSETS
+    // ==========================================
+    const publicDir = nodePath.resolve(process.cwd(), 'public');
+
+    if (method === 'GET' && (path === '/manifest.webmanifest' || path === '/manifest.json')) {
+      const manifestPath = nodePath.join(publicDir, 'manifest.webmanifest');
+      if (fs.existsSync(manifestPath)) {
+        res.writeHead(200, {
+          ...responseHeaders,
+          'Content-Type': 'application/manifest+json; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        });
+        res.end(fs.readFileSync(manifestPath));
+        return;
+      }
+    }
+
+    if (method === 'GET' && path === '/sw.js') {
+      const swPath = nodePath.join(publicDir, 'sw.js');
+      if (fs.existsSync(swPath)) {
+        res.writeHead(200, {
+          ...responseHeaders,
+          'Content-Type': 'application/javascript; charset=utf-8',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Service-Worker-Allowed': '/',
+        });
+        res.end(fs.readFileSync(swPath));
+        return;
+      }
+    }
+
+    if (method === 'GET' && path === '/offline.html') {
+      const offlinePath = nodePath.join(publicDir, 'offline.html');
+      if (fs.existsSync(offlinePath)) {
+        res.writeHead(200, {
+          ...responseHeaders,
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        });
+        res.end(fs.readFileSync(offlinePath));
+        return;
+      }
+    }
+
+    if (method === 'GET' && path.startsWith('/icons/')) {
+      const iconName = nodePath.basename(path);
+      const allowedIcons = new Set([
+        'icon-192.png',
+        'icon-512.png',
+        'icon-512-maskable.png',
+        'apple-touch-icon.png',
+      ]);
+      if (allowedIcons.has(iconName)) {
+        const iconPath = nodePath.join(publicDir, 'icons', iconName);
+        if (fs.existsSync(iconPath)) {
+          res.writeHead(200, {
+            ...responseHeaders,
+            'Content-Type': 'image/png',
+            'Cache-Control': 'public, max-age=86400',
+          });
+          res.end(fs.readFileSync(iconPath));
+          return;
+        }
+      }
+    }
+
+    if (method === 'GET' && path.startsWith('/logo/')) {
+      const logoName = nodePath.basename(path);
+      const logoMimeTypes: Record<string, string> = {
+        'buddy-logo.svg': 'image/svg+xml; charset=utf-8',
+        'buddy-mark.svg': 'image/svg+xml; charset=utf-8',
+        'buddy-logo.png': 'image/png',
+      };
+      const mimeType = logoMimeTypes[logoName];
+      if (mimeType) {
+        const logoPath = nodePath.join(publicDir, 'logo', logoName);
+        if (fs.existsSync(logoPath)) {
+          res.writeHead(200, {
+            ...responseHeaders,
+            'Content-Type': mimeType,
+            'Cache-Control': 'public, max-age=86400',
+          });
+          res.end(fs.readFileSync(logoPath));
+          return;
+        }
+      }
+    }
+
+    if (method === 'GET' && (path === '/favicon.ico' || path === '/favicon.svg' || path === '/og-image.png' || path === '/tokens.css')) {
+      const staticAssetMap: Record<string, { file: string; mime: string }> = {
+        '/favicon.ico': { file: 'favicon.ico', mime: 'image/x-icon' },
+        '/favicon.svg': { file: 'favicon.svg', mime: 'image/svg+xml; charset=utf-8' },
+        '/og-image.png': { file: 'og-image.png', mime: 'image/png' },
+        '/tokens.css': { file: 'tokens.css', mime: 'text/css; charset=utf-8' },
+      };
+      const asset = staticAssetMap[path];
+      if (asset) {
+        const assetPath = nodePath.join(publicDir, asset.file);
+        if (fs.existsSync(assetPath)) {
+          res.writeHead(200, {
+            ...responseHeaders,
+            'Content-Type': asset.mime,
+            'Cache-Control': 'public, max-age=3600',
+          });
+          res.end(fs.readFileSync(assetPath));
+          return;
+        }
+      }
+    }
+
+    const uploadedRoomPhotoMatch = this.matchRoute('/uploads/room-photos/:filename', path);
+    if (method === 'GET' && uploadedRoomPhotoMatch.matched) {
+      const fileData = await roomPhotoStorage.readPhoto(uploadedRoomPhotoMatch.params.filename);
+      if (fileData) {
+        res.writeHead(200, {
+          ...responseHeaders,
+          'Content-Type': fileData.mimeType,
+          'Cache-Control': 'public, max-age=3600',
+        });
+        res.end(fileData.buffer);
+        return;
+      }
+      throw new NotFoundError('Uploaded room photo not found');
     }
 
     // ==========================================
@@ -379,6 +562,48 @@ export class BuddyApp {
       return noContent();
     }
 
+    if (method === 'GET' && path === '/api/v1/profiles/me/room') {
+      this.authenticate(req);
+      const room = ListingsService.getOptionalListing(req.user!.userId);
+      const live = isRoomLive(room);
+      return json(200, { room, hasRoom: live, isLive: live });
+    }
+
+    if (method === 'PUT' && path === '/api/v1/profiles/me/room') {
+      this.authenticate(req);
+      const room = ListingsService.saveProfileRoom(req.user!.userId, req.body || {});
+      const live = isRoomLive(room);
+      return json(200, { room, hasRoom: live, isLive: live });
+    }
+
+    if (method === 'DELETE' && path === '/api/v1/profiles/me/room') {
+      this.authenticate(req);
+      await ListingsService.deleteListing(req.user!.userId);
+      return noContent();
+    }
+
+    if (method === 'POST' && path === '/api/v1/profiles/me/room/photos/upload') {
+      this.authenticate(req);
+      const result = await ListingsService.uploadPhoto(req.user!.userId, req.body || {});
+      const live = isRoomLive(result.room);
+      return json(201, { ...result, hasRoom: live, isLive: live });
+    }
+
+    if (method === 'PUT' && path === '/api/v1/profiles/me/room/photos/reorder') {
+      this.authenticate(req);
+      const room = ListingsService.reorderPhotos(req.user!.userId, req.body?.photoIds);
+      const live = isRoomLive(room);
+      return json(200, { room, hasRoom: live, isLive: live });
+    }
+
+    const profileRoomPhotoDeleteMatch = this.matchRoute('/api/v1/profiles/me/room/photos/:photoId', path);
+    if (method === 'DELETE' && profileRoomPhotoDeleteMatch.matched) {
+      this.authenticate(req);
+      const room = await ListingsService.deletePhoto(req.user!.userId, profileRoomPhotoDeleteMatch.params.photoId);
+      const live = isRoomLive(room);
+      return json(200, { room, hasRoom: live, isLive: live });
+    }
+
     const candidateProfileMatch = this.matchRoute('/api/v1/profiles/:userId', path);
     if (method === 'GET' && candidateProfileMatch.matched) {
       this.authenticate(req);
@@ -404,13 +629,24 @@ export class BuddyApp {
       return json(200, lifestyle);
     }
 
+    if (method === 'GET' && path === '/api/v1/preferences/me') {
+      this.authenticate(req);
+      const preferences = PreferencesService.getPreferences(req.user!.userId);
+      return json(200, preferences);
+    }
+
+    if (method === 'PUT' && path === '/api/v1/preferences/me') {
+      this.authenticate(req);
+      const preferences = PreferencesService.updatePreferences(req.user!.userId, req.body);
+      return json(200, preferences);
+    }
+
     // ==========================================
     // DOMAIN 4 & 5: DISCOVERY & SWIPING
     // ==========================================
     if (method === 'GET' && path === '/api/v1/discovery/feed') {
       this.optionalAuthenticate(req);
-      const limit = req.query.limit ? parseInt(req.query.limit, 10) : 20;
-      const feed = DiscoveryService.getFeed(req.user?.userId, limit);
+      const feed = DiscoveryService.getFeed(req.user?.userId);
       return json(200, feed);
     }
 
@@ -475,7 +711,10 @@ export class BuddyApp {
         req.user!.userId,
         limit
       );
-      return json(200, history);
+      if (postgresStore.isEnabled() && (history.markedReadCount || 0) > 0) {
+        await postgresStore.syncAll(db);
+      }
+      return json(200, { messages: history.messages, hasMore: history.hasMore });
     }
 
     if (method === 'POST' && msgListMatch.matched) {
@@ -486,6 +725,16 @@ export class BuddyApp {
         req.body.content
       );
       return json(201, message);
+    }
+
+    const readConvMatch = this.matchRoute('/api/v1/conversations/:conversationId/read', path);
+    if (method === 'POST' && readConvMatch.matched) {
+      this.authenticate(req);
+      const resRead = MessagingService.markConversationRead(
+        readConvMatch.params.conversationId,
+        req.user!.userId
+      );
+      return json(200, resRead);
     }
 
     const archiveConvMatch = this.matchRoute('/api/v1/conversations/:conversationId/archive', path);
@@ -512,7 +761,7 @@ export class BuddyApp {
 
     if (method === 'DELETE' && path === '/api/v1/rooms/me') {
       this.authenticate(req);
-      ListingsService.deleteListing(req.user!.userId);
+      await ListingsService.deleteListing(req.user!.userId);
       return noContent();
     }
 
@@ -524,7 +773,14 @@ export class BuddyApp {
 
     const roomListingMatch = this.matchRoute('/api/v1/rooms/:listingId', path);
     if (method === 'GET' && roomListingMatch.matched) {
-      const room = ListingsService.getListingById(roomListingMatch.params.listingId);
+      let viewerUserId: string | undefined;
+      try {
+        this.authenticate(req);
+        viewerUserId = req.user?.userId;
+      } catch {
+        viewerUserId = undefined;
+      }
+      const room = ListingsService.getListingByIdForViewer(roomListingMatch.params.listingId, viewerUserId);
       return json(200, room);
     }
 

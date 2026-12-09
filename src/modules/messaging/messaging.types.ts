@@ -14,6 +14,7 @@ export interface ConversationParticipant {
   displayName: string;
   avatarUrl?: string;
   verificationBadge: string;
+  isOnline?: boolean;
 }
 
 export interface ConversationItem {
@@ -35,15 +36,23 @@ export interface MatchItem {
   matchedAt: string;
   conversationId: string;
   age?: number;
+  gender?: string;
   occupation?: string;
   collegeOrCompany?: string;
   bio?: string;
   modality?: string;
+  preferredGender?: string;
+  moveInFlexibility?: string;
   verificationBadge?: string;
   preferredSuburbs?: string[];
+  minBudget?: number;
   maxBudget?: number;
+  interests?: string[];
+  lifestyle?: Record<string, any>;
   topHighlights?: string[];
   photos?: Array<{ id: string; photoUrl: string; orderIndex?: number; isPrimary?: boolean }>;
+  hasRoom?: boolean;
+  roomListing?: any;
   candidate?: any;
 }
 

@@ -3,22 +3,24 @@ import { cn } from '@/lib/utils';
 import { VerificationBadgeEnum } from '@/lib/api/types';
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-  variant?: 'teal' | 'coral' | 'emerald' | 'amber' | 'rose' | 'sky' | 'slate';
+  variant?: 'brand' | 'solid' | 'teal' | 'coral' | 'emerald' | 'amber' | 'rose' | 'sky' | 'slate';
   size?: 'sm' | 'md' | 'lg';
   icon?: React.ReactNode;
 }
 
 export const Badge: React.FC<BadgeProps> = ({
   className,
-  variant = 'teal',
+  variant = 'brand',
   size = 'md',
   icon,
   children,
   ...props
 }) => {
   const variants: Record<string, string> = {
-    teal: 'bg-teal-50 text-teal-800 border border-teal-200',
-    coral: 'bg-coral-50 text-coral-800 border border-coral-200',
+    brand: 'bg-brand-tint text-brand-tint-text border border-brand-primary/25',
+    solid: 'bg-brand-primary text-brand-on-primary border border-brand-primary',
+    teal: 'bg-brand-tint text-brand-tint-text border border-brand-primary/25',
+    coral: 'bg-brand-tint text-brand-tint-text border border-brand-primary/25',
     emerald: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
     amber: 'bg-amber-50 text-amber-800 border border-amber-200',
     rose: 'bg-rose-50 text-rose-800 border border-rose-200',

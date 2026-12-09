@@ -1,6 +1,7 @@
 import type {
   UserProfileSummary,
   LifestyleProfile,
+  UserPreferences,
   CompatibilityResult,
   VectorAlignmentDetail,
   AlignmentStatus,
@@ -239,9 +240,12 @@ export class ScoringEngine {
     uHousehold?: import('./matching.types.ts').HouseholdPreferences,
     cHousehold?: import('./matching.types.ts').HouseholdPreferences
   ): VectorAlignmentDetail {
-    const guestScore = GUEST_FREQUENCY_AFFINITY[u.guestFrequency][c.guestFrequency];
-    const overnightScore = OVERNIGHT_GUEST_POLICY_AFFINITY[u.overnightGuestPolicy][c.overnightGuestPolicy];
-    const partyScore = PARTY_PREFERENCE_AFFINITY[u.partyPreference][c.partyPreference];
+    const guestMap = GUEST_FREQUENCY_AFFINITY[u?.guestFrequency] || GUEST_FREQUENCY_AFFINITY.OCCASIONAL_FRIENDS;
+    const guestScore = guestMap[c?.guestFrequency] ?? 0.70;
+    const overnightMap = OVERNIGHT_GUEST_POLICY_AFFINITY[u?.overnightGuestPolicy] || OVERNIGHT_GUEST_POLICY_AFFINITY.SAME_GENDER_ONLY;
+    const overnightScore = overnightMap[c?.overnightGuestPolicy] ?? 0.70;
+    const partyMap = PARTY_PREFERENCE_AFFINITY[u?.partyPreference] || PARTY_PREFERENCE_AFFINITY.OCCASIONAL_WEEKENDS;
+    const partyScore = partyMap[c?.partyPreference] ?? 0.70;
 
     const baseScore = roundToTwo(guestScore * 0.35 + overnightScore * 0.40 + partyScore * 0.25);
     let finalScore = baseScore;
@@ -281,8 +285,8 @@ export class ScoringEngine {
   }
 
   static calculateSubstancesAffinity(u: SubstancesVector, c: SubstancesVector): VectorAlignmentDetail {
-    const smokingScore = SMOKING_HABIT_AFFINITY[u.smokingHabit][c.smokingHabit];
-    const alcoholScore = ALCOHOL_HABIT_AFFINITY[u.alcoholHabit][c.alcoholHabit];
+    const smokingScore = SMOKING_HABIT_AFFINITY[u.smokingHabit]?.[c.smokingHabit] ?? 0.85;
+    const alcoholScore = ALCOHOL_HABIT_AFFINITY[u.alcoholHabit]?.[c.alcoholHabit] ?? 0.85;
 
     const score = roundToTwo(smokingScore * 0.60 + alcoholScore * 0.40);
     const notes =
@@ -464,22 +468,142 @@ export class ScoringEngine {
   }
 
   /**
+   * Evaluates if a candidate satisfies the viewer's preferences.
+   * If a preference has no value set, it acts as "no filter" (excludes nobody).
+   * If set, it strictly filters candidates who don't satisfy it.
+   * Profile details of the viewer are display-only and never used as filter inputs.
+   */
+  static evaluatePreferences(
+    preferences: UserPreferences,
+    candidate: UserProfileSummary,
+    candidateLifestyle: LifestyleProfile,
+    viewerGender?: string
+  ): boolean {
+    // 1. Gender preference
+    if (preferences.preferredGender && preferences.preferredGender !== 'ANY') {
+      if (candidate.gender !== preferences.preferredGender) {
+        return false;
+      }
+    }
+    // Mutual gender rule: If candidate explicitly requested a specific gender, viewer must match
+    if (viewerGender && candidate.preferredGender && candidate.preferredGender !== 'ANY') {
+      if (viewerGender !== candidate.preferredGender) {
+        return false;
+      }
+    }
+
+    // 2. Modality preference (multi-select / single)
+    if (preferences.modalities && preferences.modalities.length > 0) {
+      if (!preferences.modalities.includes(candidate.modality)) {
+        return false;
+      }
+    }
+
+    // 3. Location preference
+    if (preferences.preferredSuburbs && preferences.preferredSuburbs.length > 0) {
+      if (candidate.preferredSuburbs && candidate.preferredSuburbs.length > 0) {
+        const hasOverlap = candidate.preferredSuburbs.some((s) =>
+          preferences.preferredSuburbs!.includes(s)
+        );
+        if (!hasOverlap) {
+          return false;
+        }
+      }
+    }
+
+    // 4. Budget ceiling preference
+    if (preferences.maxBudget !== undefined && preferences.maxBudget > 0) {
+      if (candidate.minBudget > preferences.maxBudget) {
+        return false;
+      }
+    }
+
+    // 5. Smoking Habit preference (multi-select: OR logic)
+    if (preferences.smokingHabits && preferences.smokingHabits.length > 0) {
+      const candHabit = candidateLifestyle.substances?.smokingHabit;
+      if (candHabit && !preferences.smokingHabits.includes(candHabit)) {
+        return false;
+      }
+    }
+
+    // 6. Dietary Type preference (multi-select: OR logic)
+    if (preferences.dietaryTypes && preferences.dietaryTypes.length > 0) {
+      const candDiet = candidateLifestyle.dietary?.dietType;
+      if (candDiet && !preferences.dietaryTypes.includes(candDiet)) {
+        return false;
+      }
+    }
+
+    // 7. Sleep Pattern preference (multi-select: OR logic)
+    if (preferences.sleepPatterns && preferences.sleepPatterns.length > 0) {
+      const candSleep = candidateLifestyle.sleep?.sleepPattern;
+      if (candSleep && !preferences.sleepPatterns.includes(candSleep)) {
+        return false;
+      }
+    }
+
+    // 8. Cleanliness Level preference (multi-select: OR logic)
+    if (preferences.cleanlinessLevels && preferences.cleanlinessLevels.length > 0) {
+      const candClean = candidateLifestyle.cleanliness?.cleanlinessLevel;
+      if (candClean && !preferences.cleanlinessLevels.includes(candClean)) {
+        return false;
+      }
+    }
+
+    // 9. Household Vibe preference (multi-select: OR logic)
+    if (preferences.householdVibes && preferences.householdVibes.length > 0) {
+      const candVibe = candidateLifestyle.household?.householdVibe;
+      if (candVibe && !preferences.householdVibes.includes(candVibe)) {
+        return false;
+      }
+    }
+
+    // 10. Guest Frequency preference (multi-select: OR logic)
+    if (preferences.guestFrequencies && preferences.guestFrequencies.length > 0) {
+      const candGuest = candidateLifestyle.social?.guestFrequency;
+      if (candGuest && !preferences.guestFrequencies.includes(candGuest)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
    * High-throughput batch scoring helper for discovery feeds.
-   * Evaluates dealbreakers and ranks eligible candidates by overall score,
+   * Evaluates preferences and ranks eligible candidates by overall score,
    * tie-breaking by location & budget affinity.
    */
   static rankBatch(
     user: UserProfileSummary,
     userLifestyle: LifestyleProfile,
-    candidates: Array<{ profile: UserProfileSummary; lifestyle: LifestyleProfile }>
+    candidates: Array<{ profile: UserProfileSummary; lifestyle: LifestyleProfile }>,
+    viewerPreferences?: UserPreferences
   ): Array<{ candidate: UserProfileSummary; result: CompatibilityResult }> {
     const scored: Array<{ candidate: UserProfileSummary; result: CompatibilityResult }> = [];
 
     for (const c of candidates) {
-      const result = this.calculateCompatibility(user, userLifestyle, c.profile, c.lifestyle);
-      if (!result.dealbreakerFailed) {
-        scored.push({ candidate: c.profile, result });
+      // Preference-based filtering (FR-15 / ADR-008)
+      if (viewerPreferences) {
+        const passes = this.evaluatePreferences(
+          viewerPreferences,
+          c.profile,
+          c.lifestyle,
+          user.gender
+        );
+        if (!passes) {
+          continue;
+        }
       }
+
+      const result = this.calculateCompatibility(user, userLifestyle, c.profile, c.lifestyle);
+      // If viewerPreferences is provided, it is the sole filtering authority.
+      // If viewerPreferences is not provided (e.g. legacy tests), fallback to dealbreakerFailed flag.
+      if (!viewerPreferences && result.dealbreakerFailed) {
+        continue;
+      }
+
+      scored.push({ candidate: c.profile, result });
     }
 
     // Sort descending by overall compatibility score, with location/budget tie-breaking

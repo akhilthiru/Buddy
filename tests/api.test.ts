@@ -303,6 +303,10 @@ describe('RESTful OpenAPI Endpoints & RFC 7807 Compliance', () => {
           preferredSuburbs: ['KAZHAKKOOTTAM'],
         },
       });
+      await request('POST', '/api/v1/profiles/me/photos', {
+        headers: { Authorization: `Bearer ${user1.token}` },
+        body: { photoUrl: 'https://example.com/photos/adarsh.jpg', orderIndex: 0, isPrimary: true },
+      });
       await request('PUT', '/api/v1/lifestyle/me', {
         headers: { Authorization: `Bearer ${user1.token}` },
         body: defaultLifestyle,
@@ -324,6 +328,10 @@ describe('RESTful OpenAPI Endpoints & RFC 7807 Compliance', () => {
           moveInFlexibility: 'WITHIN_15_DAYS',
           preferredSuburbs: ['KAZHAKKOOTTAM'],
         },
+      });
+      await request('POST', '/api/v1/profiles/me/photos', {
+        headers: { Authorization: `Bearer ${user2.token}` },
+        body: { photoUrl: 'https://example.com/photos/rohit.jpg', orderIndex: 0, isPrimary: true },
       });
       await request('PUT', '/api/v1/lifestyle/me', {
         headers: { Authorization: `Bearer ${user2.token}` },

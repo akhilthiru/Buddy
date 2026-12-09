@@ -12,7 +12,7 @@ export function seedDevelopmentData(): void {
   // USER 1: Adarsh Nair (Technopark Software Engineer)
   // Modality 1: Has a room in Kazhakkoottam, looking for a flatmate
   // -------------------------------------------------------------
-  const user1Id = 'usr_adarsh_001';
+  const user1Id = '11111111-1111-4111-8111-000000000001';
   const user1: DbUser = {
     id: user1Id,
     phoneHash: CryptoUtil.hashDeterministic('+919876543211'),
@@ -24,7 +24,7 @@ export function seedDevelopmentData(): void {
   db.users.set(user1Id, user1);
 
   const profile1: DbUserProfile = {
-    id: 'prof_adarsh_001',
+    id: '22222222-2222-4222-8222-000000000001',
     userId: user1Id,
     displayName: 'Adarsh Nair',
     gender: 'MALE',
@@ -41,9 +41,10 @@ export function seedDevelopmentData(): void {
     avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
     isOnboardingCompleted: true,
     preferredSuburbs: ['KAZHAKKOOTTAM', 'KARIAVATTOM'],
+    interests: ['badminton', 'coffee', 'quiet_respect', 'tech_blogs'],
     photos: [
       {
-        id: 'photo_1',
+        id: '33333333-3333-4333-8333-000000000001',
         photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80',
         orderIndex: 0,
         isPrimary: true,
@@ -96,25 +97,53 @@ export function seedDevelopmentData(): void {
       workspacePreference: 'PRIVATE_ROOM_DESK',
       isDealbreaker: false,
     },
+    household: {
+      householdVibe: 'BALANCED_CASUAL',
+      billsHabit: 'SPLIT_EVERYTHING',
+      sharingHabit: 'SHARE_SOME',
+    },
   };
   db.lifestyleProfiles.set(user1Id, lifestyle1);
 
   // Adarsh's Room Listing (Modality 1)
   const roomListing1: DbRoomListing = {
-    id: 'room_adarsh_001',
+    id: '44444444-4444-4444-8444-000000000001',
     userId: user1Id,
-    roomType: 'PRIVATE_ROOM',
+    roomAvailable: true,
+    propertyType: 'APARTMENT',
+    configuration: '2_BHK',
+    locationLocality: 'Kazhakkoottam',
+    locationCity: 'Thiruvananthapuram',
     bathroomType: 'ATTACHED_PRIVATE',
     monthlyRent: 7500,
     securityDeposit: 20000,
+    maintenanceCharges: 1200,
+    utilityBilling: 'SHARED',
     availableFrom: '2026-12-01',
+    minimumStayMonths: 6,
     locationSuburb: 'KAZHAKKOOTTAM',
     amenities: ['AC', 'WiFi', 'Attached Bathroom', 'Washing Machine', 'Covered Parking', 'Gated Security'],
+    furnishings: ['ac', 'fan', 'geyser', 'bed', 'wardrobe', 'study_table', 'fridge', 'wifi', 'washing_machine'],
+    parking: 'BOTH',
+    maxOccupants: 2,
+    bedsAvailable: 1,
+    petsAllowed: false,
+    entryTimeType: 'NONE',
+    visitorsPolicy: 'DAY_ONLY',
+    substancePolicy: 'NOT_ALLOWED',
+    cookingAllowed: true,
+    noticePeriodValue: 1,
+    noticePeriodUnit: 'MONTHS',
     photos: [
       {
-        id: 'room_p1',
+        id: '55555555-5555-4555-8555-000000000001',
         photoUrl: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=600&q=80',
         orderIndex: 0,
+      },
+      {
+        id: '55555555-5555-4555-8555-000000000002',
+        photoUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=600&q=80',
+        orderIndex: 1,
       },
     ],
     createdAt: now,
@@ -126,7 +155,7 @@ export function seedDevelopmentData(): void {
   // USER 2: Sneha Menon (CET Trivandrum Postgraduate Student)
   // Modality 2: Needs a room near Sreekaryam / Kariavattom
   // -------------------------------------------------------------
-  const user2Id = 'usr_sneha_002';
+  const user2Id = '11111111-1111-4111-8111-000000000002';
   const user2: DbUser = {
     id: user2Id,
     phoneHash: CryptoUtil.hashDeterministic('+919876543212'),
@@ -138,7 +167,7 @@ export function seedDevelopmentData(): void {
   db.users.set(user2Id, user2);
 
   const profile2: DbUserProfile = {
-    id: 'prof_sneha_002',
+    id: '22222222-2222-4222-8222-000000000002',
     userId: user2Id,
     displayName: 'Sneha Menon',
     gender: 'FEMALE',
@@ -155,9 +184,10 @@ export function seedDevelopmentData(): void {
     avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=400&q=80',
     isOnboardingCompleted: true,
     preferredSuburbs: ['SREEKARYAM', 'KARIAVATTOM'],
+    interests: ['fiction', 'chai_tea', 'yoga', 'quiet_respect'],
     photos: [
       {
-        id: 'photo_2',
+        id: '33333333-3333-4333-8333-000000000002',
         photoUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=600&q=80',
         orderIndex: 0,
         isPrimary: true,
@@ -210,6 +240,11 @@ export function seedDevelopmentData(): void {
       workspacePreference: 'PRIVATE_ROOM_DESK',
       isDealbreaker: false,
     },
+    household: {
+      householdVibe: 'QUIET_SANCTUARY',
+      billsHabit: 'SPLIT_FAIRLY',
+      sharingHabit: 'KEEP_SEPARATE',
+    },
   };
   db.lifestyleProfiles.set(user2Id, lifestyle2);
 
@@ -217,7 +252,7 @@ export function seedDevelopmentData(): void {
   // USER 3: Rahul Pillai (UST Global Analyst)
   // Modality 3: Has accommodation in Kowdiar, desires relocation
   // -------------------------------------------------------------
-  const user3Id = 'usr_rahul_003';
+  const user3Id = '11111111-1111-4111-8111-000000000003';
   const user3: DbUser = {
     id: user3Id,
     phoneHash: CryptoUtil.hashDeterministic('+919876543213'),
@@ -229,7 +264,7 @@ export function seedDevelopmentData(): void {
   db.users.set(user3Id, user3);
 
   const profile3: DbUserProfile = {
-    id: 'prof_rahul_003',
+    id: '22222222-2222-4222-8222-000000000003',
     userId: user3Id,
     displayName: 'Rahul Pillai',
     gender: 'MALE',
@@ -246,9 +281,10 @@ export function seedDevelopmentData(): void {
     avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80',
     isOnboardingCompleted: true,
     preferredSuburbs: ['KAZHAKKOOTTAM', 'KARIAVATTOM', 'KOWDIAR'],
+    interests: ['football', 'street_food', 'road_trips', 'indie_cinema'],
     photos: [
       {
-        id: 'photo_3',
+        id: '33333333-3333-4333-8333-000000000003',
         photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=600&q=80',
         orderIndex: 0,
         isPrimary: true,
@@ -301,6 +337,11 @@ export function seedDevelopmentData(): void {
       workspacePreference: 'PRIVATE_ROOM_DESK',
       isDealbreaker: false,
     },
+    household: {
+      householdVibe: 'BALANCED_CASUAL',
+      billsHabit: 'SPLIT_EVERYTHING',
+      sharingHabit: 'SHARE_AND_SPLIT',
+    },
   };
   db.lifestyleProfiles.set(user3Id, lifestyle3);
 
@@ -308,7 +349,7 @@ export function seedDevelopmentData(): void {
   // USER 4: Anjali Krishna (HR Specialist at Allianz Technopark)
   // Modality 4: Looking for flatmate first before apartment hunting
   // -------------------------------------------------------------
-  const user4Id = 'usr_anjali_004';
+  const user4Id = '11111111-1111-4111-8111-000000000004';
   const user4: DbUser = {
     id: user4Id,
     phoneHash: CryptoUtil.hashDeterministic('+919876543214'),
@@ -320,7 +361,7 @@ export function seedDevelopmentData(): void {
   db.users.set(user4Id, user4);
 
   const profile4: DbUserProfile = {
-    id: 'prof_anjali_004',
+    id: '22222222-2222-4222-8222-000000000004',
     userId: user4Id,
     displayName: 'Anjali Krishna',
     gender: 'FEMALE',
@@ -337,9 +378,10 @@ export function seedDevelopmentData(): void {
     avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
     isOnboardingCompleted: true,
     preferredSuburbs: ['KAZHAKKOOTTAM', 'KARIAVATTOM', 'VELLAYAMBALAM'],
+    interests: ['indoor_plants', 'cafe_hopping', 'fiction', 'sustainability'],
     photos: [
       {
-        id: 'photo_4',
+        id: '33333333-3333-4333-8333-000000000004',
         photoUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=600&q=80',
         orderIndex: 0,
         isPrimary: true,
@@ -392,11 +434,35 @@ export function seedDevelopmentData(): void {
       workspacePreference: 'PRIVATE_ROOM_DESK',
       isDealbreaker: false,
     },
+    household: {
+      householdVibe: 'QUIET_SANCTUARY',
+      billsHabit: 'SPLIT_FAIRLY',
+      sharingHabit: 'SHARE_SOME',
+    },
   };
   db.lifestyleProfiles.set(user4Id, lifestyle4);
 
-  // Pre-configure Adarsh and Rahul having mutual interests so new users can test swipes
-  // Seed a pre-existing swipe from Adarsh on new male users or test user
-  console.log('✔ Buddy Development Seed Data loaded (4 profiles across Modalities 1-4, 1 room listing).');
+  // Seed a mutual match between Adarsh (has room) and Rahul so Match immediately showcases room toggle
+  db.matches.push({
+    id: '66666666-6666-4666-8666-000000000001',
+    user1Id: user1Id,
+    user2Id: user3Id,
+    compatibilityScore: 88,
+    status: 'ACTIVE',
+    matchedAt: now,
+    updatedAt: now,
+  });
+  db.conversations.push({
+    id: '77777777-7777-4777-8777-000000000001',
+    matchId: '66666666-6666-4666-8666-000000000001',
+    user1Id: user1Id,
+    user2Id: user3Id,
+    status: 'ACTIVE',
+    lastMessageAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  console.log('✔ Buddy Development Seed Data loaded (4 profiles across Modalities 1-4, 1 room listing, 1 seeded match).');
 }
 

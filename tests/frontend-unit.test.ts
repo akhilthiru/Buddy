@@ -11,6 +11,8 @@ import {
 } from '../src/lib/utils.ts';
 import { createProblemDetails, ApiError } from '../src/lib/api/client.ts';
 import { MOCK_ADARSH_DETAIL, MOCK_DISCOVERY_CARDS } from '../src/lib/api/mock-data.ts';
+import { calculateProfileCompletion } from '../src/lib/profile-progress.ts';
+import { renderClientAppHtml } from '../src/app/client-app.html.ts';
 
 describe('Frontend Utilities & Formatting Test Suite', () => {
   test('formatINR correctly formats currency amounts into INR currency string', () => {
@@ -136,68 +138,8 @@ describe('Discovery Gesture Physics & Compatibility Scoring Rules', () => {
   });
 });
 
-describe('Centralised Profile Completion Calculation Engine', () => {
-  // Pure implementation of the 18-field completion formula for verification
-  function calculateProfileCompletion(user: any, lifestyle: any) {
-    const p = (user && user.profile) ? user.profile : (user || {});
-    const l = lifestyle || {};
-
-    const hasName = Boolean(p.displayName || p.name);
-    const hasGender = Boolean(p.gender);
-    const hasBirthDate = Boolean(p.birthDate);
-    const hasPhoto = Boolean(p.avatar || (p.photos && p.photos.length > 0));
-    const basicsCount = [hasName, hasGender, hasBirthDate, hasPhoto].filter(Boolean).length;
-
-    const hasOcc = Boolean(p.occupation || p.work);
-    const hasComp = Boolean(p.collegeOrCompany);
-    const hasBio = Boolean(p.bio && p.bio.trim().length > 0);
-    const aboutCount = [hasOcc, hasComp, hasBio].filter(Boolean).length;
-
-    const hasMod = Boolean(p.modality);
-    const hasPrefGen = Boolean(p.preferredGender);
-    const hasSubs = Boolean(p.preferredSuburbs && p.preferredSuburbs.length > 0);
-    const hasBudget = Boolean(p.maxBudget && p.maxBudget > 0);
-    const housingCount = [hasMod, hasPrefGen, hasSubs, hasBudget].filter(Boolean).length;
-
-    const hasSleep = Boolean(l.sleep && l.sleep.sleepPattern);
-    const hasClean = Boolean(l.cleanliness && l.cleanliness.cleanlinessLevel);
-    const hasDiet = Boolean(l.dietary && l.dietary.dietType);
-    const hasSmoke = Boolean(l.substances && l.substances.smokingHabit);
-    const lifestyleCount = [hasSleep, hasClean, hasDiet, hasSmoke].filter(Boolean).length;
-
-    const hasVibe = Boolean((l.household && l.household.householdVibe) || (l.social && l.social.partyPreference));
-    const hasGuest = Boolean(l.social && l.social.guestFrequency);
-    const hostingCount = [hasVibe, hasGuest].filter(Boolean).length;
-
-    const isVerified = Boolean((p.verificationBadge && p.verificationBadge !== 'UNVERIFIED') || p.institutionalEmailVerified);
-    const trustCount = isVerified ? 1 : 0;
-
-    const totalFields = 18;
-    const completedFields = basicsCount + aboutCount + housingCount + lifestyleCount + hostingCount + trustCount;
-    const percentage = Math.min(100, Math.round((completedFields / totalFields) * 100));
-
-    function getStatus(count: number, max: number) {
-      if (count === max) return { key: 'completed', label: 'Completed ✔', pillClass: 'completed' };
-      if (count > 0) return { key: 'partial', label: `${count} of ${max} completed`, pillClass: 'partial' };
-      return { key: 'not-started', label: 'Not Started', pillClass: 'not-started' };
-    }
-
-    return {
-      totalFields,
-      completedFields,
-      percentage,
-      sections: {
-        basics: { count: basicsCount, total: 4, status: getStatus(basicsCount, 4) },
-        about: { count: aboutCount, total: 3, status: getStatus(aboutCount, 3) },
-        housing: { count: housingCount, total: 4, status: getStatus(housingCount, 4) },
-        lifestyle: { count: lifestyleCount, total: 4, status: getStatus(lifestyleCount, 4) },
-        hosting: { count: hostingCount, total: 2, status: getStatus(hostingCount, 2) },
-        trust: { count: trustCount, total: 1, status: getStatus(trustCount, 1) },
-      }
-    };
-  }
-
-  test('Fully populated user achieves 100% completion across all 6 sections', () => {
+describe('Centralised Profile Completion Calculation Engine (Shared Utility)', () => {
+  test('Fully populated user achieves 100% completion across all 7 sections (23/23 fields)', () => {
     const fullUser = {
       profile: {
         displayName: 'Adarsh Nair',
@@ -209,8 +151,10 @@ describe('Centralised Profile Completion Calculation Engine', () => {
         bio: 'Calm, tidy, badminton enthusiast in Trivandrum',
         modality: 'MODALITY_1',
         preferredGender: 'MALE',
+        moveInFlexibility: 'WITHIN_15_DAYS',
         preferredSuburbs: ['KAZHAKKOOTTAM'],
         maxBudget: 9000,
+        interests: ['badminton', 'coffee'],
         verificationBadge: 'VERIFIED_PROFESSIONAL'
       }
     };
@@ -219,70 +163,168 @@ describe('Centralised Profile Completion Calculation Engine', () => {
       sleep: { sleepPattern: 'EARLY_BIRD' },
       cleanliness: { cleanlinessLevel: 'METICULOUS' },
       dietary: { dietType: 'NON_VEGETARIAN' },
-      substances: { smokingHabit: 'NON_SMOKER_STRICT' },
-      household: { householdVibe: 'BALANCED_CASUAL' },
+      substances: { smokingHabit: 'NON_SMOKER_STRICT', alcoholHabit: 'TEETOTALER' },
+      household: { householdVibe: 'BALANCED_CASUAL', billsHabit: 'SPLIT_EVERYTHING', sharingHabit: 'SHARE_FREELY' },
       social: { guestFrequency: 'OCCASIONAL_FRIENDS', partyPreference: 'WEEKEND_GATHERINGS' }
     };
 
     const comp = calculateProfileCompletion(fullUser, fullLifestyle);
-    assert.strictEqual(comp.totalFields, 18);
-    assert.strictEqual(comp.completedFields, 18);
+    assert.strictEqual(comp.totalFields, 23);
+    assert.strictEqual(comp.completedFields, 23);
+    assert.strictEqual(comp.remainingFields, 0);
     assert.strictEqual(comp.percentage, 100);
-    assert.strictEqual(comp.sections.basics.status.key, 'completed');
-    assert.strictEqual(comp.sections.about.status.key, 'completed');
-    assert.strictEqual(comp.sections.housing.status.key, 'completed');
-    assert.strictEqual(comp.sections.lifestyle.status.key, 'completed');
-    assert.strictEqual(comp.sections.hosting.status.key, 'completed');
-    assert.strictEqual(comp.sections.trust.status.key, 'completed');
+    assert.strictEqual(comp.sections.basics.percentage, 100);
+    assert.strictEqual(comp.sections.about.percentage, 100);
+    assert.strictEqual(comp.sections.housing.percentage, 100);
+    assert.strictEqual(comp.sections.lifestyle.percentage, 100);
+    assert.strictEqual(comp.sections.hosting.percentage, 100);
+    assert.strictEqual(comp.sections.interests.percentage, 100);
+    assert.strictEqual(comp.sections.trust.percentage, 100);
   });
 
-  test('Incomplete user (e.g. Kiran with only phone verified and basic name) accurately scores partial fields', () => {
-    const incompleteUser = {
+  test('Incomplete user accurately scores partial fields (not average of subsection percentages) and ignores whitespace/placeholders', () => {
+    const partialUser = {
       profile: {
         displayName: 'Kiran Kumar',
         gender: 'MALE',
         birthDate: null,
         photos: [],
-        occupation: 'Technopark Associate',
-        collegeOrCompany: '',
+        occupation: '   ', // whitespace-only must not count
+        collegeOrCompany: 'Software Professional', // placeholder must not count
         bio: '',
         modality: 'MODALITY_2',
         preferredGender: 'ANY',
+        moveInFlexibility: '',
         preferredSuburbs: [],
         maxBudget: 0,
+        interests: [],
         verificationBadge: 'UNVERIFIED'
       }
     };
 
-    const comp = calculateProfileCompletion(incompleteUser, null);
-    assert.strictEqual(comp.totalFields, 18);
-    // Basics: name, gender (2/4)
-    assert.strictEqual(comp.sections.basics.count, 2);
-    assert.strictEqual(comp.sections.basics.status.key, 'partial');
-    // About: occupation (1/3)
-    assert.strictEqual(comp.sections.about.count, 1);
-    assert.strictEqual(comp.sections.about.status.key, 'partial');
-    // Housing: modality, preferredGender (2/4)
-    assert.strictEqual(comp.sections.housing.count, 2);
-    // Lifestyle: 0/4
-    assert.strictEqual(comp.sections.lifestyle.count, 0);
-    assert.strictEqual(comp.sections.lifestyle.status.key, 'not-started');
-    // Trust: 0/1
-    assert.strictEqual(comp.sections.trust.count, 0);
-    assert.strictEqual(comp.sections.trust.status.key, 'not-started');
+    const partialLifestyle = {
+      sleep: { sleepPattern: 'EARLY_BIRD' },
+      cleanliness: { cleanlinessLevel: '' },
+      substances: { alcoholHabit: 'SOCIALLY' },
+      household: { householdVibe: 'QUIET_SANCTUARY' },
+      social: { guestFrequency: '' }
+    };
 
-    // Total: 2 + 1 + 2 = 5 / 18 -> 28%
-    assert.strictEqual(comp.completedFields, 5);
-    assert.strictEqual(comp.percentage, 28);
+    const comp = calculateProfileCompletion(partialUser, partialLifestyle);
+    assert.strictEqual(comp.totalFields, 23);
+    // Basic: displayName, gender (2/4 -> 50%)
+    assert.strictEqual(comp.sections.basics.count, 2);
+    assert.strictEqual(comp.sections.basics.total, 4);
+    assert.strictEqual(comp.sections.basics.percentage, 50);
+    // About: 0/3 -> 0%
+    assert.strictEqual(comp.sections.about.count, 0);
+    assert.strictEqual(comp.sections.about.total, 3);
+    assert.strictEqual(comp.sections.about.percentage, 0);
+    // Housing: modality, preferredGender (2/5 -> 40%)
+    assert.strictEqual(comp.sections.housing.count, 2);
+    assert.strictEqual(comp.sections.housing.total, 5);
+    assert.strictEqual(comp.sections.housing.percentage, 40);
+    // Lifestyle: sleepPattern, alcoholHabit (2/5 -> 40%)
+    assert.strictEqual(comp.sections.lifestyle.count, 2);
+    assert.strictEqual(comp.sections.lifestyle.total, 5);
+    assert.strictEqual(comp.sections.lifestyle.percentage, 40);
+    // Hosting: householdVibe (1/4 -> 25%)
+    assert.strictEqual(comp.sections.hosting.count, 1);
+    assert.strictEqual(comp.sections.hosting.total, 4);
+    assert.strictEqual(comp.sections.hosting.percentage, 25);
+    // Interests: 0/1 -> 0%
+    assert.strictEqual(comp.sections.interests.count, 0);
+    // Trust: 0/1 -> 0%
+    assert.strictEqual(comp.sections.trust.count, 0);
+
+    // Overall: 2 + 0 + 2 + 2 + 1 + 0 + 0 = 7 / 23 -> 30% (whereas average of [50,0,40,40,25,0,0] would be 22%)
+    assert.strictEqual(comp.completedFields, 7);
+    assert.strictEqual(comp.remainingFields, 16);
+    assert.strictEqual(comp.percentage, 30);
   });
 
-  test('Completely empty profile returns 0% with all sections Not Started', () => {
+  test('Cleared fields immediately reduce subsection and overall Profile strength', () => {
+    const user: any = {
+      profile: {
+        displayName: 'Anjali Krishna',
+        gender: 'FEMALE',
+        birthDate: '1998-02-14',
+        avatarUrl: 'https://example.com/a.jpg',
+        occupation: 'HR Specialist',
+        collegeOrCompany: 'Allianz',
+        bio: 'Plant lover',
+        modality: 'MODALITY_4',
+        preferredGender: 'FEMALE',
+        moveInFlexibility: 'FLEXIBLE',
+        preferredSuburbs: ['KAZHAKKOOTTAM'],
+        maxBudget: 11000,
+        interests: ['yoga'],
+        verificationBadge: 'VERIFIED_PROFESSIONAL'
+      }
+    };
+    const lifestyle: any = {
+      sleep: { sleepPattern: 'FLEXIBLE' },
+      cleanliness: { cleanlinessLevel: 'METICULOUS' },
+      dietary: { dietType: 'NON_VEGETARIAN' },
+      substances: { smokingHabit: 'NON_SMOKER_STRICT', alcoholHabit: 'TEETOTALER' },
+      household: { householdVibe: 'BALANCED_CASUAL', billsHabit: 'SPLIT_EVERYTHING', sharingHabit: 'SHARE_SOME' },
+      social: { guestFrequency: 'OCCASIONAL_FRIENDS' }
+    };
+
+    assert.strictEqual(calculateProfileCompletion(user, lifestyle).percentage, 100);
+
+    // Clear 5 fields across sections
+    user.profile.avatarUrl = '';
+    user.profile.bio = '   ';
+    user.profile.interests = [];
+    lifestyle.substances.alcoholHabit = '';
+    lifestyle.household.billsHabit = '';
+
+    const afterClear = calculateProfileCompletion(user, lifestyle);
+    assert.strictEqual(afterClear.sections.basics.count, 3);
+    assert.strictEqual(afterClear.sections.basics.percentage, 75);
+    assert.strictEqual(afterClear.sections.about.count, 2);
+    assert.strictEqual(afterClear.sections.about.percentage, 67);
+    assert.strictEqual(afterClear.sections.lifestyle.count, 4);
+    assert.strictEqual(afterClear.sections.lifestyle.percentage, 80);
+    assert.strictEqual(afterClear.sections.hosting.count, 3);
+    assert.strictEqual(afterClear.sections.hosting.percentage, 75);
+    assert.strictEqual(afterClear.sections.interests.count, 0);
+    assert.strictEqual(afterClear.sections.interests.percentage, 0);
+    assert.strictEqual(afterClear.completedFields, 18);
+    assert.strictEqual(afterClear.percentage, Math.round((18 / 23) * 100)); // 78%
+  });
+
+  test('Completely empty profile or default fallback-only object returns 0%', () => {
     const emptyComp = calculateProfileCompletion(null, null);
     assert.strictEqual(emptyComp.completedFields, 0);
+    assert.strictEqual(emptyComp.remainingFields, 23);
     assert.strictEqual(emptyComp.percentage, 0);
     Object.values(emptyComp.sections).forEach((sec) => {
       assert.strictEqual(sec.count, 0);
+      assert.strictEqual(sec.percentage, 0);
       assert.strictEqual(sec.status.key, 'not-started');
     });
+
+    const placeholderOnly = calculateProfileCompletion(
+      { name: 'Buddy User', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80' },
+      null
+    );
+    assert.strictEqual(placeholderOnly.completedFields, 0);
+    assert.strictEqual(placeholderOnly.percentage, 0);
+  });
+
+  test('Client HTML replaces tick-mark pills with SVG progress rings across subsections and keeps Get verified title', () => {
+    const html = renderClientAppHtml();
+    assert.strictEqual(html.includes('comp-status-pill'), false, 'Old tick-mark comp-status-pill must be removed');
+    assert.strictEqual(html.includes('comp-progress-bar'), false, 'Old subsection bar class must be replaced by ring');
+    assert.ok(html.includes('comp-progress-ring'), 'Subsection SVG progress ring class must be present');
+    assert.ok(html.includes('stroke-dasharray'), 'SVG circle must use stroke-dasharray');
+    assert.ok(html.includes('comp-progress-ring.is-complete .comp-progress-ring-arc'), 'Complete ring must style with var(--success)');
+    assert.ok(html.includes('comp-progress-ring-tick'), 'Verified Get verified ring must support blue tick');
+    assert.ok(html.includes('renderSectionProgressRing('), 'All subsections must use shared renderSectionProgressRing helper');
+    assert.ok(html.includes('<span>Get verified</span>'), 'Section must be renamed to Get verified');
+    assert.strictEqual(html.includes('Trust & Verification Badge'), false, 'Old Trust & Verification Badge title must be removed');
+    assert.ok(html.includes('profile-change-progress-bg'), 'Profile Strength progress bar must be present');
   });
 });

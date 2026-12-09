@@ -132,14 +132,32 @@ export const MOCK_CANDIDATE_ADARSH: DiscoveryCardItem = {
 const MOCK_ROOM_ROHIT: RoomListingResponse = {
   id: 'rm-rohit-001',
   userId: 'usr-rohit-003',
-  roomType: 'PRIVATE_ROOM',
+  roomAvailable: true,
+  propertyType: 'APARTMENT',
+  configuration: '2_BHK',
+  locationLocality: 'Kazhakkoottam',
+  locationCity: 'Thiruvananthapuram',
   sharingCount: 1,
   bathroomType: 'ATTACHED_PRIVATE',
   monthlyRent: 7500,
   securityDeposit: 15000,
+  maintenanceCharges: 1000,
+  utilityBilling: 'SHARED',
   availableFrom: '2026-12-01',
+  minimumStayMonths: 6,
   locationSuburb: 'KAZHAKKOOTTAM',
   amenities: ['AC in Bedroom', '100Mbps Wi-Fi', 'Washing Machine', 'Power Backup / Inverter'],
+  furnishings: ['ac', 'fan', 'bed', 'wardrobe', 'study_table', 'fridge', 'wifi', 'washing_machine'],
+  parking: 'BIKE',
+  maxOccupants: 2,
+  bedsAvailable: 1,
+  petsAllowed: false,
+  entryTimeType: 'NONE',
+  visitorsPolicy: 'DAY_ONLY',
+  substancePolicy: 'NOT_ALLOWED',
+  cookingAllowed: true,
+  noticePeriodValue: 1,
+  noticePeriodUnit: 'MONTHS',
   photos: [
     {
       id: 'rm-p1',
@@ -167,6 +185,7 @@ export const MOCK_CANDIDATE_ROHIT: DiscoveryCardItem = {
   preferredSuburbs: ['KAZHAKKOOTTAM', 'SREEKARYAM'],
   budgetRange: { min: 7000, max: 8000 },
   topHighlights: ['Attached Bath', 'Pure Veg Kitchen', 'Quiet Study Vibe', 'Wi-Fi 100Mbps'],
+  hasRoom: true,
   roomListing: MOCK_ROOM_ROHIT,
   photos: [
     {
@@ -408,6 +427,8 @@ export const MOCK_MATCHES: MatchItem[] = [
     modality: 'MODALITY_1',
     collegeOrCompany: 'CET Trivandrum',
     suburb: 'KAZHAKKOOTTAM',
+    hasRoom: true,
+    roomListing: MOCK_ROOM_ROHIT,
   },
 ];
 

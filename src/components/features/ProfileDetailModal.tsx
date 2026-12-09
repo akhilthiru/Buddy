@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { formatINR, getModalityLabel, getSuburbLabel } from '@/lib/utils';
+import { isRoomLive } from '@/lib/profile-progress';
 import { CandidateDetailResponse } from '@/lib/api/types';
 import { Drawer } from '@/components/ui/Drawer';
 import { TrustBadge } from '@/components/ui/Badge';
@@ -26,6 +27,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   onBlock,
 }) => {
   const { profile, compatibility, roomListing } = detail;
+  const hasLiveRoom = Boolean(roomListing && isRoomLive(roomListing));
+  const [viewMode, setViewMode] = useState<'profile' | 'room'>('profile');
   const modalityInfo = getModalityLabel(profile.modality);
   const locationLabel = profile.preferredSuburbs
     .map((s) => getSuburbLabel(s))
@@ -39,7 +42,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     },
     {
       key: 'cleanliness',
-      name: 'Cleanliness Standards',
+      name: 'Cleanliness',
       data: compatibility.vectors.cleanliness,
     },
     {
@@ -70,9 +73,184 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   ];
 
   return (
-    <Drawer isOpen={isOpen} onClose={onClose} title={`${profile.displayName}'s Profile`}>
+    <Drawer isOpen={isOpen} onClose={onClose} title={viewMode === 'room' && hasLiveRoom && roomListing ? 'Room Details' : `${profile.displayName}'s Profile`}>
       <div className="space-y-6 pb-20 text-left">
-        {/* 1. Header Hero Card */}
+        {hasLiveRoom && roomListing && (
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => setViewMode((m) => (m === 'room' ? 'profile' : 'room'))}
+              aria-label={viewMode === 'room' ? 'View profile' : 'View room'}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border flex items-center gap-1.5 ${
+                viewMode === 'room'
+                  ? 'bg-brand-primary text-brand-on-primary border-brand-primary'
+                  : 'bg-white text-slate-800 border-slate-200'
+              }`}
+            >
+              {viewMode === 'room' ? (
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              ) : (
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+                  <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  <polyline points="9 22 9 12 15 12 15 22" />
+                </svg>
+              )}
+              <span>{viewMode === 'room' ? 'View profile' : 'View room'}</span>
+            </button>
+          </div>
+        )}
+
+        {viewMode === 'room' && hasLiveRoom && roomListing ? (
+          <div className="space-y-4">
+            {roomListing.photos && roomListing.photos.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                {roomListing.photos.map((ph) => (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    key={ph.id}
+                    src={ph.photoUrl}
+                    alt="Room photo"
+                    className="w-full h-36 object-cover rounded-xl border border-slate-200"
+                  />
+                ))}
+              </div>
+            )}
+
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                Property Details
+              </h4>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                {roomListing.propertyType && (
+                  <div>
+                    <span className="text-slate-400 block">Building Type:</span>
+                    <strong className="text-slate-800">{roomListing.propertyType.replace(/_/g, ' ')}</strong>
+                  </div>
+                )}
+                {roomListing.configuration && (
+                  <div>
+                    <span className="text-slate-400 block">Configuration:</span>
+                    <strong className="text-slate-800">{roomListing.configuration.replace('_PLUS', '+').replace(/_/g, ' ')}</strong>
+                  </div>
+                )}
+                {(roomListing.locationLocality || roomListing.locationCity || roomListing.locationSuburb) && (
+                  <div className="col-span-2">
+                    <span className="text-slate-400 block">Location:</span>
+                    <strong className="text-slate-800">
+                      {[roomListing.locationLocality, roomListing.locationCity].filter(Boolean).join(', ') || roomListing.locationSuburb}
+                    </strong>
+                  </div>
+                )}
+                {roomListing.monthlyRent > 0 && (
+                  <div>
+                    <span className="text-slate-400 block">Rent:</span>
+                    <strong className="text-brand-tint-text">{formatINR(roomListing.monthlyRent)}/mo</strong>
+                  </div>
+                )}
+                {typeof roomListing.securityDeposit === 'number' && (roomListing.monthlyRent > 0 || roomListing.securityDeposit > 0) && (
+                  <div>
+                    <span className="text-slate-400 block">Deposit:</span>
+                    <strong className="text-slate-800">{formatINR(roomListing.securityDeposit)}</strong>
+                  </div>
+                )}
+                {typeof roomListing.maintenanceCharges === 'number' && (
+                  <div>
+                    <span className="text-slate-400 block">Maintenance:</span>
+                    <strong className="text-slate-800">{formatINR(roomListing.maintenanceCharges)}/mo</strong>
+                  </div>
+                )}
+                {roomListing.utilityBilling && (
+                  <div>
+                    <span className="text-slate-400 block">Electricity &amp; Water:</span>
+                    <strong className="text-slate-800 capitalize">{roomListing.utilityBilling.toLowerCase()}</strong>
+                  </div>
+                )}
+                {roomListing.availableFrom && (
+                  <div>
+                    <span className="text-slate-400 block">Available From:</span>
+                    <strong className="text-slate-800">{roomListing.availableFrom}</strong>
+                  </div>
+                )}
+                {typeof roomListing.minimumStayMonths === 'number' && roomListing.minimumStayMonths >= 1 && (
+                  <div>
+                    <span className="text-slate-400 block">Minimum Stay:</span>
+                    <strong className="text-slate-800">{roomListing.minimumStayMonths} months</strong>
+                  </div>
+                )}
+                {typeof roomListing.maxOccupants === 'number' && roomListing.maxOccupants >= 2 && (
+                  <div>
+                    <span className="text-slate-400 block">Max Occupants:</span>
+                    <strong className="text-slate-800">{roomListing.maxOccupants}</strong>
+                  </div>
+                )}
+                {typeof roomListing.bedsAvailable === 'number' && roomListing.bedsAvailable >= 1 && (
+                  <div>
+                    <span className="text-slate-400 block">Beds Available:</span>
+                    <strong className="text-slate-800">{roomListing.bedsAvailable}</strong>
+                  </div>
+                )}
+                {roomListing.parking && (
+                  <div>
+                    <span className="text-slate-400 block">Parking:</span>
+                    <strong className="text-slate-800">{roomListing.parking}</strong>
+                  </div>
+                )}
+              </div>
+
+              {(typeof roomListing.petsAllowed === 'boolean' ||
+                roomListing.entryTimeType ||
+                roomListing.visitorsPolicy ||
+                roomListing.substancePolicy ||
+                typeof roomListing.cookingAllowed === 'boolean' ||
+                (typeof roomListing.noticePeriodValue === 'number' && roomListing.noticePeriodUnit)) && (
+                <div className="pt-2 border-t border-slate-200">
+                  <h5 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">House Rules</h5>
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    {typeof roomListing.petsAllowed === 'boolean' && (
+                      <div><span className="text-slate-400 block">Pets allowed:</span><strong className="text-slate-800">{roomListing.petsAllowed ? 'Yes' : 'No'}</strong></div>
+                    )}
+                    {roomListing.entryTimeType && (
+                      <div><span className="text-slate-400 block">Entry time:</span><strong className="text-slate-800">{roomListing.entryTimeType === 'CURFEW' ? `Curfew (${roomListing.entryCurfewTime || ''})` : 'None'}</strong></div>
+                    )}
+                    {roomListing.visitorsPolicy && (
+                      <div><span className="text-slate-400 block">Visitors:</span><strong className="text-slate-800">{roomListing.visitorsPolicy.replace('_', ' ')}</strong></div>
+                    )}
+                    {roomListing.substancePolicy && (
+                      <div><span className="text-slate-400 block">Smoking / drinking:</span><strong className="text-slate-800">{roomListing.substancePolicy.replace('_', ' ')}</strong></div>
+                    )}
+                    {typeof roomListing.cookingAllowed === 'boolean' && (
+                      <div><span className="text-slate-400 block">Cooking allowed:</span><strong className="text-slate-800">{roomListing.cookingAllowed ? 'Yes' : 'No'}</strong></div>
+                    )}
+                    {typeof roomListing.noticePeriodValue === 'number' && roomListing.noticePeriodUnit && (
+                      <div><span className="text-slate-400 block">Notice period:</span><strong className="text-slate-800">{`${roomListing.noticePeriodValue} ${roomListing.noticePeriodUnit.toLowerCase()}`}</strong></div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {roomListing.furnishings && roomListing.furnishings.length > 0 && (
+                <div>
+                  <span className="text-[11px] text-slate-400 block mb-1">Furnishing:</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {roomListing.furnishings.map((item, i) => (
+                      <span
+                        key={i}
+                        className="bg-white border border-slate-200 text-slate-700 text-[11px] font-medium px-2 py-0.5 rounded-md"
+                      >
+                        {item.replace(/_/g, ' ')}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* 1. Header Hero Card */}
         <div className="relative rounded-2xl overflow-hidden bg-slate-900 h-64 shadow-md">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -92,7 +270,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 <p className="text-sm font-medium text-slate-200 mt-0.5">
                   {profile.occupation} • {profile.collegeOrCompany}
                 </p>
-                <p className="text-xs font-semibold text-teal-300 mt-1">
+                <p className="text-xs font-semibold text-brand-primary-hover mt-1">
                   {locationLabel} • {formatINR(profile.minBudget)} - {formatINR(profile.maxBudget)}/mo
                 </p>
               </div>
@@ -107,7 +285,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             type={profile.verificationBadge}
             affiliationName={profile.collegeOrCompany}
           />
-          <span className="bg-teal-50 text-teal-900 border border-teal-200 px-3 py-1 rounded-full text-xs font-bold">
+          <span className="bg-brand-tint text-brand-tint-text border border-brand-primary/25 px-3 py-1 rounded-full text-xs font-bold">
             {modalityInfo.badge}
           </span>
         </div>
@@ -124,42 +302,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
           </div>
         )}
 
-        {/* 4. AI Harmony Note (Assistive LLM Insights) */}
-        {compatibility.aiHarmonyNote && (
-          <div className="bg-teal-50/80 border border-teal-200 rounded-xl p-4.5 space-y-3">
-            <div className="flex items-center gap-2 text-teal-900">
-              <svg className="w-5 h-5 text-teal-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-              </svg>
-              <h4 className="font-bold text-sm">Compatibility Harmony Summary</h4>
-            </div>
-
-            <p className="text-sm font-semibold text-teal-950">
-              {compatibility.aiHarmonyNote.headline}
-            </p>
-
-            <ul className="text-xs text-teal-900 space-y-1.5 list-disc pl-4">
-              {compatibility.aiHarmonyNote.lifestyleHarmonies.map((h, i) => (
-                <li key={i}>{h}</li>
-              ))}
-            </ul>
-
-            {compatibility.aiHarmonyNote.potentialCompromises && (
-              <div className="bg-white/80 rounded-lg p-2.5 text-xs text-slate-700 border border-teal-100">
-                <strong className="text-amber-800">Points to Discuss: </strong>
-                {compatibility.aiHarmonyNote.potentialCompromises}
-              </div>
-            )}
-
-            {compatibility.aiHarmonyNote.icebreakerPrompt && (
-              <p className="text-xs font-medium text-teal-800">
-                💡 <em>Icebreaker Tip: {compatibility.aiHarmonyNote.icebreakerPrompt}</em>
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* 5. 7-Vector Comparative Breakdown Table */}
+        {/* 4. 7-Vector Comparative Breakdown Table */}
         <div>
           <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">
             7-Vector Compatibility Breakdown
@@ -203,50 +346,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             })}
           </div>
         </div>
-
-        {/* 6. Optional Room Listing Details (Modality 1) */}
-        {roomListing && (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Room Details Attached
-            </h4>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div>
-                <span className="text-slate-400 block">Room Type:</span>
-                <strong className="text-slate-800">{roomListing.roomType.replace('_', ' ')}</strong>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Bathroom:</span>
-                <strong className="text-slate-800">{roomListing.bathroomType.replace('_', ' ')}</strong>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Rent / Deposit:</span>
-                <strong className="text-teal-700">
-                  {formatINR(roomListing.monthlyRent)} / {formatINR(roomListing.securityDeposit)}
-                </strong>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Available From:</span>
-                <strong className="text-slate-800">{roomListing.availableFrom}</strong>
-              </div>
-            </div>
-
-            {roomListing.amenities && (
-              <div>
-                <span className="text-[11px] text-slate-400 block mb-1">Amenities Included:</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {roomListing.amenities.map((amenity, i) => (
-                    <span
-                      key={i}
-                      className="bg-white border border-slate-200 text-slate-700 text-[11px] font-medium px-2 py-0.5 rounded-md"
-                    >
-                      {amenity}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          </>
         )}
 
         {/* 7. Safety Block & Report */}

@@ -66,7 +66,7 @@ export default function MatchesPage() {
                 <div
                   key={match.id}
                   onClick={() => router.push(`/chat/${match.conversationId}`)}
-                  className="group relative flex flex-col items-center p-3 rounded-2xl bg-white border border-slate-200 hover:border-teal-400 shadow-xs cursor-pointer shrink-0 w-28 text-center transition-all hover:scale-102"
+                  className="group relative flex flex-col items-center p-3 rounded-2xl bg-white border border-slate-200 hover:border-brand-primary shadow-xs cursor-pointer shrink-0 w-28 text-center transition-all hover:scale-102"
                 >
                   <div className="relative mb-2">
                     <Avatar
@@ -86,7 +86,7 @@ export default function MatchesPage() {
                   <span className="text-xs font-bold text-slate-800 truncate w-full">
                     {match.matchedUserDisplayName}
                   </span>
-                  <span className="text-[10px] text-teal-700 font-semibold mt-0.5 truncate w-full">
+                  <span className="text-[10px] text-brand-tint-text font-semibold mt-0.5 truncate w-full">
                     {modalityInfo.badge}
                   </span>
                 </div>
@@ -106,7 +106,7 @@ export default function MatchesPage() {
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Conversations ({conversations.length})
           </h2>
-          <span className="text-[11px] text-teal-700 font-bold bg-teal-50 px-2.5 py-0.5 rounded-full">
+          <span className="text-[11px] text-brand-tint-text font-bold bg-brand-tint px-2.5 py-0.5 rounded-full">
             DPDP Protected
           </span>
         </div>
@@ -175,7 +175,7 @@ export default function MatchesPage() {
 
                   {Boolean(unreadCount && unreadCount > 0) && (
                     <div className="shrink-0">
-                      <span className="w-5 h-5 rounded-full bg-teal-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+                      <span className="w-5 h-5 rounded-full bg-brand-primary text-brand-on-primary text-[10px] font-black flex items-center justify-center shadow-xs">
                         {unreadCount}
                       </span>
                     </div>

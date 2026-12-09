@@ -155,7 +155,7 @@ export default function SetupPage() {
         </div>
         <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
           <div
-            className="h-full bg-teal-600 transition-all duration-300"
+            className="h-full bg-brand-primary transition-all duration-300"
             style={{ width: `${(currentStep / 4) * 100}%` }}
           />
         </div>
@@ -199,7 +199,7 @@ export default function SetupPage() {
                   onClick={() => setModality(item.id as DiscoveryModalityEnum)}
                   className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                     isSelected
-                      ? 'border-teal-600 bg-teal-50 text-teal-950 shadow-xs'
+                      ? 'border-brand-primary bg-brand-tint text-brand-tint-text shadow-xs'
                       : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'
                   }`}
                 >
@@ -265,7 +265,7 @@ export default function SetupPage() {
                       onClick={() => toggleSuburb(s)}
                       className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
                         isChecked
-                          ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                          ? 'bg-brand-primary text-brand-on-primary border-brand-primary shadow-xs'
                           : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                       }`}
                     >
@@ -300,7 +300,7 @@ export default function SetupPage() {
           <div>
             <h2 className="text-xl font-bold text-slate-900">7-Vector Lifestyle Compatibility</h2>
             <p className="text-xs text-slate-500 mt-1">
-              Select your habits and pin non-negotiable dealbreakers with the padlock icon.
+              Select your daily habits and living preferences.
             </p>
           </div>
 
@@ -459,7 +459,7 @@ export default function SetupPage() {
       {/* STEP 4: Review & Complete */}
       {currentStep === 4 && (
         <div className="space-y-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-fade-up text-center">
-          <div className="w-16 h-16 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-2">
+          <div className="w-16 h-16 rounded-full bg-brand-tint text-brand-tint-text flex items-center justify-center mx-auto mb-2">
             <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <polyline points="20 6 9 17 4 12" />
             </svg>
@@ -480,7 +480,7 @@ export default function SetupPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Modality:</span>
-              <strong className="text-teal-700">{modality}</strong>
+              <strong className="text-brand-tint-text">{modality}</strong>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Budget Range:</span>

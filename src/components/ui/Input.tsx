@@ -54,7 +54,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
             className={cn(
               'w-full h-12 px-4 rounded-xl border bg-white text-slate-800 placeholder:text-slate-400 text-sm transition-colors',
-              'focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500',
+              'focus:outline-none focus:ring-2 focus:ring-brand-focus-ring focus:border-brand-primary',
               'disabled:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-500',
               leftElement ? 'pl-11' : '',
               rightElement ? 'pr-11' : '',

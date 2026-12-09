@@ -11,65 +11,110 @@ export class DatabaseMigrator {
     return path.resolve(__dirname, '../../migrations');
   }
 
-  static getUpSql(): string {
-    const filePath = path.join(this.getMigrationsDir(), '001_initial_schema.up.sql');
+  static listUpMigrations(): string[] {
+    return fs
+      .readdirSync(this.getMigrationsDir())
+      .filter((f) => f.endsWith('.up.sql'))
+      .sort();
+  }
+
+  static listDownMigrations(): string[] {
+    return fs
+      .readdirSync(this.getMigrationsDir())
+      .filter((f) => f.endsWith('.down.sql'))
+      .sort()
+      .reverse();
+  }
+
+  static getUpSql(filename = '001_initial_schema.up.sql'): string {
+    const filePath = path.join(this.getMigrationsDir(), filename);
     return fs.readFileSync(filePath, 'utf8');
   }
 
-  static getDownSql(): string {
-    const filePath = path.join(this.getMigrationsDir(), '001_initial_schema.down.sql');
+  static getDownSql(filename = '001_initial_schema.down.sql'): string {
+    const filePath = path.join(this.getMigrationsDir(), filename);
     return fs.readFileSync(filePath, 'utf8');
   }
 
-  static async runUp(): Promise<void> {
-    console.log('[Migrator] Loading UP migration: 001_initial_schema.up.sql');
-    const sql = this.getUpSql();
+  static async runUp(): Promise<boolean> {
+    const files = this.listUpMigrations();
 
     try {
-      // Dynamic import pg if installed
       const { Pool } = await import('pg');
       const pool = new Pool({ connectionString: env.DATABASE_URL });
       const client = await pool.connect();
       try {
-        console.log(`[Migrator] Executing against PostgreSQL: ${env.DATABASE_URL}`);
-        await client.query(sql);
-        console.log('[Migrator] 001_initial_schema.up.sql executed successfully.');
+        await client.query(`
+          CREATE TABLE IF NOT EXISTS schema_migrations (
+            version VARCHAR(120) PRIMARY KEY,
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          );
+        `);
+
+        const appliedRes = await client.query<{ version: string }>(
+          'SELECT version FROM schema_migrations'
+        );
+        const applied = new Set(appliedRes.rows.map((r) => r.version));
+
+        for (const file of files) {
+          if (applied.has(file)) continue;
+          console.log(`[Migrator] Applying migration: ${file}`);
+          const sql = this.getUpSql(file);
+          await client.query(sql);
+          await client.query(
+            'INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING',
+            [file]
+          );
+          console.log(`[Migrator] Applied ${file} successfully.`);
+        }
+        return true;
       } finally {
         client.release();
         await pool.end();
       }
     } catch (err: any) {
       console.warn(`[Migrator] Live PostgreSQL connection skipped or unavailable: ${err.message}`);
-      console.log(`[Migrator] Verified migration SQL syntax (${sql.length} characters parsed).`);
+      return false;
     }
   }
 
-  static async runDown(): Promise<void> {
-    console.log('[Migrator] Loading DOWN migration: 001_initial_schema.down.sql');
-    const sql = this.getDownSql();
+  static async runDown(): Promise<boolean> {
+    const files = this.listDownMigrations();
 
     try {
       const { Pool } = await import('pg');
       const pool = new Pool({ connectionString: env.DATABASE_URL });
       const client = await pool.connect();
       try {
-        console.log(`[Migrator] Rolling back against PostgreSQL: ${env.DATABASE_URL}`);
-        await client.query(sql);
-        console.log('[Migrator] 001_initial_schema.down.sql executed successfully.');
+        for (const file of files) {
+          console.log(`[Migrator] Rolling back migration: ${file}`);
+          const sql = this.getDownSql(file);
+          await client.query(sql);
+          const upVersion = file.replace('.down.sql', '.up.sql');
+          await client.query(
+            'DELETE FROM schema_migrations WHERE version = $1',
+            [upVersion]
+          ).catch(() => {});
+        }
+        await client.query('DROP TABLE IF EXISTS schema_migrations CASCADE;');
+        console.log('[Migrator] Rollback completed successfully.');
+        return true;
       } finally {
         client.release();
         await pool.end();
       }
     } catch (err: any) {
       console.warn(`[Migrator] Live PostgreSQL connection skipped or unavailable: ${err.message}`);
-      console.log(`[Migrator] Verified rollback SQL syntax (${sql.length} characters parsed).`);
+      return false;
     }
   }
 }
 
 // Allow direct CLI invocation
-if (process.argv[2] === 'up') {
-  DatabaseMigrator.runUp();
-} else if (process.argv[2] === 'down') {
-  DatabaseMigrator.runDown();
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  if (process.argv[2] === 'up') {
+    DatabaseMigrator.runUp();
+  } else if (process.argv[2] === 'down') {
+    DatabaseMigrator.runDown();
+  }
 }
