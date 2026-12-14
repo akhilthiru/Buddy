@@ -2,6 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Pool } from 'pg';
+import { renderClientAppHtml } from '../src/app/client-app.html.ts';
 
 const PG_ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:5433/postgres';
 const TEST_DB_NAME = 'flatmate_test';
@@ -191,6 +192,116 @@ describe('PostgreSQL Persistence Across Server Restarts', async () => {
     } finally {
       await stopServer(boot2.child);
     }
+  });
+
+  it('restores client session via /api/v1/auth/refresh on expired access token and clears on logout', async () => {
+    const html = renderClientAppHtml();
+    const scriptMatch = /<script\b[^>]*>([\s\S]*?)<\/script>/g.exec(html);
+    assert.ok(scriptMatch);
+    assert.ok(html.includes('/api/v1/auth/refresh'), 'Client must support token refresh on reload');
+
+    const store: Record<string, string> = {
+      buddy_token: 'expired-access-token',
+      buddy_phone: '+919911223344',
+    };
+    let refreshCalled = false;
+    let logoutCalled = false;
+
+    const vm = await import('node:vm');
+    const makeEl = () => ({
+      style: {},
+      value: '',
+      textContent: '',
+      innerHTML: '',
+      disabled: false,
+      src: '',
+      classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      focus: () => {},
+      appendChild: () => {},
+      addEventListener: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    });
+    const sandbox: Record<string, any> = {
+      URLSearchParams,
+      location: { search: '', pathname: '/profile', origin: 'http://localhost' },
+      history: { pushState: () => {}, replaceState: () => {} },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      setTimeout,
+      clearTimeout,
+      WebSocket: undefined,
+      localStorage: {
+        getItem: (k: string) => store[k] ?? null,
+        setItem: (k: string, v: string) => { store[k] = String(v); },
+        removeItem: (k: string) => { delete store[k]; },
+      },
+      sessionStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      document: {
+        title: '',
+        body: makeEl(),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        getElementById: () => makeEl(),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+      },
+      fetch: async (url: string, init?: any) => {
+        if (url === '/api/v1/auth/refresh') {
+          refreshCalled = true;
+          return { ok: true, status: 200, json: async () => ({ accessToken: 'fresh-access-token' }) };
+        }
+        if (url === '/api/v1/auth/logout') {
+          logoutCalled = true;
+          return { ok: true, status: 204, json: async () => ({}) };
+        }
+        if (url === '/api/v1/profiles/me') {
+          const auth = init?.headers?.Authorization || '';
+          if (auth === 'Bearer expired-access-token') {
+            return { ok: false, status: 401, json: async () => ({ title: 'Expired' }) };
+          }
+          if (auth === 'Bearer fresh-access-token') {
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                userId: 'u-1',
+                displayName: 'Persisted User',
+                occupation: 'Engineer',
+                modality: 'MODALITY_2',
+                isOnboardingCompleted: true,
+                preferredSuburbs: ['KAKKANAD'],
+                photos: [],
+              }),
+            };
+          }
+        }
+        if (url === '/api/v1/profiles/me/room') return { ok: true, status: 200, json: async () => ({ room: null }) };
+        return { ok: true, status: 200, json: async () => ({ cards: [], matches: [], conversations: [] }) };
+      },
+      alert: () => {},
+      confirm: () => true,
+      window: null as any,
+    };
+    sandbox.window = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(scriptMatch[1], sandbox);
+
+    await sandbox.init();
+    assert.equal(refreshCalled, true, 'Must attempt token refresh when stored access token is expired');
+    assert.equal(store['buddy_token'], 'fresh-access-token', 'Must store refreshed access token');
+    assert.equal(JSON.parse(store['buddy_user']).name, 'Persisted User', 'Must restore logged-in user profile');
+
+    await sandbox.handleLogout();
+    assert.equal(logoutCalled, true, 'Explicit logout must call logout endpoint');
+    assert.equal(store['buddy_token'], undefined, 'Logout must clear buddy_token');
+    assert.equal(store['buddy_user'], undefined, 'Logout must clear buddy_user');
   });
 });
 

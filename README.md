@@ -168,3 +168,24 @@ The platform has been enhanced with six major architectural and experience upgra
 - **Project Tracking**: See [PROJECT_STATUS.md](file:///home/akhil/Vibe%20Coding/Flatmate/docs/PROJECT_STATUS.md).
 - **Decision Log**: See [DECISION_LOG.md](file:///home/akhil/Vibe%20Coding/Flatmate/docs/DECISION_LOG.md).
 
+---
+
+## 8. Demo Seed Data & Test Credentials
+
+Run the idempotent demo seed script to populate **20 complete demo profiles** across Bengaluru, Thiruvananthapuram, Kochi, Chennai, and Kozhikode (including rooms and pre-existing matches):
+
+```bash
+npm run db:start   # optional if using npm run dev (auto-started by npm run dev)
+npm run db:seed    # re-runnable without creating duplicates
+```
+
+All demo accounts sign in with OTP **`123456`**:
+
+| Phone | Name | Area / City | Purpose / Highlights |
+| :--- | :--- | :--- | :--- |
+| `+919900000001` | Arjun Nair | Koramangala, Bengaluru | Male, `ANY` gender, pre-matched with Diya & Siddharth |
+| `+919900000002` | Ananya Iyer | HSR Layout, Bengaluru | Female, `FEMALE` filter, `50 km`, lifestyle & age filters, pre-matched with Meera |
+| `+919900000003` | Karthik Menon | Kazhakkoottam, TVM | Male, `MALE` filter, `20 km`, pre-matched with Vivek |
+| `+919900000007` | Rhea D'Souza | Indiranagar, Bengaluru | Female, `FEMALE` filter, `30 km`, strict soft-filter relaxation showcase |
+| `+919900000004` – `+919900000020` | Various | BLR / TVM / Kochi / Chennai / KZD | Mix of genders, ages, interests, distances (`1 km` to `350+ km`), rooms |
+

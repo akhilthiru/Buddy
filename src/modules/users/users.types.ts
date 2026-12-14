@@ -6,6 +6,7 @@ import type {
   VerificationBadge,
   TrivandrumSuburb,
 } from '../matching/matching.types.ts';
+import type { ProfileLocationRecord, PublicProfileLocation } from '../locations/location.service.ts';
 
 export interface UpdateProfileRequest {
   displayName: string;
@@ -19,7 +20,9 @@ export interface UpdateProfileRequest {
   minBudget: number; // >= 1000
   maxBudget: number; // >= minBudget
   moveInFlexibility: MoveInFlexibility;
-  preferredSuburbs: TrivandrumSuburb[];
+  location?: Partial<ProfileLocationRecord>;
+  preferredSuburbs?: TrivandrumSuburb[];
+  preferredLocations?: Array<Record<string, any>>;
   isOnboardingCompleted?: boolean;
   registrationWizardDismissed?: boolean;
   interests?: string[];
@@ -51,6 +54,7 @@ export interface UserProfileResponse {
   avatarUrl?: string;
   isOnboardingCompleted: boolean;
   registrationWizardDismissed?: boolean;
+  location?: ProfileLocationRecord | PublicProfileLocation;
   preferredSuburbs: TrivandrumSuburb[];
   interests?: string[];
   photos: ProfilePhotoResponse[];

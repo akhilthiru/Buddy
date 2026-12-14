@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { db } from '../../database/in-memory-db.ts';
 import { NotFoundError, BadRequestError } from '../../common/errors/problem-details.ts';
+import { LocationService } from '../locations/location.service.ts';
 import type {
   UpdateProfileRequest,
   UserProfileResponse,
@@ -24,6 +25,26 @@ export class UsersService {
       throw new NotFoundError('Profile not found for current user');
     }
 
+    const resolvedLoc =
+      profile.location ||
+      LocationService.normalizeProfileLocation(
+        undefined,
+        (profile as any).preferredLocations,
+        profile.preferredSuburbs
+      );
+
+    // Strip exact coordinates from API responses; expose coarse area/city and reselect status to owner
+    const ownerLocation = resolvedLoc
+      ? {
+          displayName: resolvedLoc.displayName,
+          area: resolvedLoc.area,
+          city: resolvedLoc.city,
+          provider: resolvedLoc.provider,
+          providerPlaceId: resolvedLoc.providerPlaceId,
+          needsReselect: Boolean(resolvedLoc.needsReselect),
+        }
+      : undefined;
+
     return {
       id: profile.id,
       userId: profile.userId,
@@ -43,6 +64,7 @@ export class UsersService {
       avatarUrl: profile.avatarUrl,
       isOnboardingCompleted: profile.isOnboardingCompleted,
       registrationWizardDismissed: Boolean(profile.registrationWizardDismissed),
+      location: ownerLocation,
       preferredSuburbs: profile.preferredSuburbs,
       interests: profile.interests || [],
       photos: profile.photos,
@@ -75,11 +97,25 @@ export class UsersService {
       throw new BadRequestError('Maximum budget must be greater than or equal to minimum budget');
     }
 
-    if (!req.preferredSuburbs || req.preferredSuburbs.length === 0) {
-      throw new BadRequestError('At least one preferred Trivandrum micro-market suburb is required');
+    const existingProfile = db.userProfiles.get(userId);
+    const hasStructuredLoc = Boolean(req.location && (req.location.displayName || req.location.area));
+    const hasLegacySuburbs = Boolean(req.preferredSuburbs && req.preferredSuburbs.length > 0);
+    const hasLegacyRich = Boolean(Array.isArray(req.preferredLocations) && req.preferredLocations.length > 0);
+
+    if (!hasStructuredLoc && !hasLegacySuburbs && !hasLegacyRich && !existingProfile?.location) {
+      throw new BadRequestError('A location is required');
     }
 
-    let profile = db.userProfiles.get(userId);
+    const normalizedLocation = LocationService.normalizeProfileLocation(
+      req.location,
+      req.preferredLocations,
+      req.preferredSuburbs
+    );
+    const nextPreferredSuburbs = hasLegacySuburbs
+      ? req.preferredSuburbs!
+      : (existingProfile?.preferredSuburbs || []);
+
+    let profile = existingProfile;
     const now = new Date();
     const isCompleted = typeof req.isOnboardingCompleted === 'boolean'
       ? req.isOnboardingCompleted
@@ -112,7 +148,8 @@ export class UsersService {
         verificationBadge: initialBadge,
         isOnboardingCompleted: isCompleted,
         registrationWizardDismissed: Boolean(req.registrationWizardDismissed),
-        preferredSuburbs: req.preferredSuburbs,
+        location: normalizedLocation,
+        preferredSuburbs: nextPreferredSuburbs,
         interests: req.interests || [],
         photos: [],
         createdAt: now,
@@ -131,7 +168,12 @@ export class UsersService {
       profile.minBudget = req.minBudget;
       profile.maxBudget = req.maxBudget;
       profile.moveInFlexibility = req.moveInFlexibility;
-      profile.preferredSuburbs = req.preferredSuburbs;
+      if (normalizedLocation) {
+        profile.location = normalizedLocation;
+      }
+      if (hasLegacySuburbs) {
+        profile.preferredSuburbs = req.preferredSuburbs!;
+      }
       profile.isOnboardingCompleted = isCompleted;
       if (typeof req.registrationWizardDismissed === 'boolean') {
         profile.registrationWizardDismissed = req.registrationWizardDismissed;
@@ -140,6 +182,12 @@ export class UsersService {
         profile.interests = req.interests;
       }
       profile.updatedAt = now;
+    }
+
+    const existingPref = db.userPreferences.get(userId);
+    if (existingPref && req.preferredGender) {
+      existingPref.preferredGender = req.preferredGender;
+      existingPref.updatedAt = now;
     }
 
     return this.getProfile(userId);
@@ -218,6 +266,11 @@ export class UsersService {
       throw new NotFoundError('Candidate profile not available');
     }
 
-    return this.getProfile(candidateUserId);
+    const full = this.getProfile(candidateUserId);
+    const candProfile = db.userProfiles.get(candidateUserId);
+    return {
+      ...full,
+      location: LocationService.toPublicLocation(candProfile?.location, candProfile?.preferredSuburbs),
+    };
   }
 }

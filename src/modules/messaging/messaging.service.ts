@@ -3,6 +3,7 @@ import { db, type DbMessage } from '../../database/in-memory-db.ts';
 import { ContentFilter } from './content.filter.ts';
 import { wsGateway } from './websocket.gateway.ts';
 import { isRoomLive, getMissingBasicFields } from '../../lib/profile-progress.ts';
+import { LocationService, type ProfileLocationRecord } from '../locations/location.service.ts';
 import {
   BadRequestError,
   ForbiddenError,
@@ -40,19 +41,46 @@ export class MessagingService {
     return age;
   }
 
-  static listMatches(userId: string): { matches: MatchItem[]; totalCount: number } {
+  static listMatches(
+    userId: string,
+    opts?: { maxDistanceKm?: number | null }
+  ): {
+    matches: MatchItem[];
+    totalCount: number;
+    viewerHasLocation: boolean;
+    viewerNeedsLocationReselect: boolean;
+  } {
     this.assertBasicDetailsComplete(userId);
+    const viewerProfile = db.userProfiles.get(userId);
+    const viewerLocation: ProfileLocationRecord | undefined = viewerProfile
+      ? viewerProfile.location ||
+        LocationService.normalizeProfileLocation(
+          undefined,
+          (viewerProfile as any).preferredLocations,
+          viewerProfile.preferredSuburbs
+        )
+      : undefined;
+
     const userMatches = db.matches.filter(
       (m) => m.status === 'ACTIVE' && (m.user1Id === userId || m.user2Id === userId)
     );
 
-    const matches: MatchItem[] = userMatches.map((m) => {
+    const rawMatches = userMatches.map((m) => {
       const partnerId = m.user1Id === userId ? m.user2Id : m.user1Id;
       const partnerProfile = db.userProfiles.get(partnerId);
       const partnerLifestyle = db.lifestyleProfiles.get(partnerId);
       const rawPartnerRoom = db.roomListings.get(partnerId);
       const partnerRoom = rawPartnerRoom && isRoomLive(rawPartnerRoom) ? rawPartnerRoom : undefined;
       const conv = db.conversations.find((c) => c.matchId === m.id);
+      const partnerLocation: ProfileLocationRecord | undefined = partnerProfile
+        ? partnerProfile.location ||
+          LocationService.normalizeProfileLocation(
+            undefined,
+            (partnerProfile as any).preferredLocations,
+            partnerProfile.preferredSuburbs
+          )
+        : undefined;
+      const publicLocation = LocationService.toPublicLocation(partnerLocation, partnerProfile?.preferredSuburbs);
 
       const highlights: string[] = [];
       if (partnerLifestyle) {
@@ -132,6 +160,7 @@ export class MessagingService {
         preferredGender: partnerProfile?.preferredGender,
         moveInFlexibility: partnerProfile?.moveInFlexibility,
         verificationBadge: partnerProfile?.verificationBadge,
+        location: publicLocation,
         preferredSuburbs: partnerProfile?.preferredSuburbs || [],
         minBudget: partnerProfile?.minBudget,
         maxBudget: partnerProfile?.maxBudget,
@@ -144,7 +173,7 @@ export class MessagingService {
         roomListing: roomListingPayload,
       };
 
-      return {
+      const item: MatchItem = {
         id: m.id,
         matchedUserId: partnerId,
         matchedUserDisplayName: partnerProfile ? partnerProfile.displayName : 'Buddy User',
@@ -161,6 +190,7 @@ export class MessagingService {
         preferredGender: partnerProfile?.preferredGender,
         moveInFlexibility: partnerProfile?.moveInFlexibility,
         verificationBadge: partnerProfile?.verificationBadge,
+        location: publicLocation,
         preferredSuburbs: partnerProfile?.preferredSuburbs,
         minBudget: partnerProfile?.minBudget,
         maxBudget: partnerProfile?.maxBudget,
@@ -172,11 +202,35 @@ export class MessagingService {
         roomListing: roomListingPayload,
         candidate: candidateObj,
       };
+
+      return {
+        item,
+        location: partnerLocation,
+        compatibilityScore: m.compatibilityScore,
+        userId: partnerId,
+      };
+    });
+
+    const { items: sorted, viewerHasLocation } = LocationService.sortAndFilterByDistance(
+      viewerLocation,
+      rawMatches,
+      opts?.maxDistanceKm ?? null
+    );
+
+    const matches: MatchItem[] = sorted.map((entry) => {
+      const m = entry.item;
+      if (entry.distanceKm !== undefined) {
+        m.distanceKm = entry.distanceKm;
+        if (m.candidate) m.candidate.distanceKm = entry.distanceKm;
+      }
+      return m;
     });
 
     return {
       matches,
       totalCount: matches.length,
+      viewerHasLocation,
+      viewerNeedsLocationReselect: Boolean(viewerLocation?.needsReselect),
     };
   }
 

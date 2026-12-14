@@ -7,6 +7,7 @@ import { AuthService } from './modules/auth/auth.service.ts';
 import { UsersService } from './modules/users/users.service.ts';
 import { PreferencesService } from './modules/preferences/preferences.service.ts';
 import { DiscoveryService } from './modules/discovery/discovery.service.ts';
+import { LocationService } from './modules/locations/location.service.ts';
 import { MessagingService } from './modules/messaging/messaging.service.ts';
 import { ListingsService } from './modules/listings/listings.service.ts';
 import { roomPhotoStorage } from './modules/storage/photo-storage.service.ts';
@@ -143,6 +144,18 @@ export class BuddyApp {
     } catch {
       // Treat as unauthenticated guest on token verification error
     }
+  }
+
+  private parseMaxDistanceQuery(rawValue: unknown): number | null | undefined {
+    if (rawValue === undefined) return undefined;
+    const rawDist = String(rawValue).trim().toLowerCase();
+    if (!rawDist || rawDist === 'all' || rawDist === 'unlimited' || rawDist === '100+') {
+      return null;
+    }
+    const parsed = Number(rawDist);
+    return Number.isFinite(parsed) && parsed > 0 && parsed <= 100
+      ? Math.max(10, Math.round(parsed))
+      : null;
   }
 
   private matchRoute(
@@ -642,11 +655,43 @@ export class BuddyApp {
     }
 
     // ==========================================
+    // GEOLOCATION PROXY (SERVER-SIDE ONLY)
+    // ==========================================
+    if (method === 'GET' && path === '/api/v1/locations/autocomplete') {
+      try {
+        this.optionalAuthenticate(req);
+      } catch {
+        // Anonymous onboarding/guest searches permitted within rate limit
+      }
+      const q = req.query.q || '';
+      const nearLatRaw = req.query.nearLat !== undefined ? Number(req.query.nearLat) : undefined;
+      const nearLngRaw = req.query.nearLng !== undefined ? Number(req.query.nearLng) : undefined;
+      const rateKey = req.user?.userId || String(req.headers['x-forwarded-for'] || 'local');
+      const result = await LocationService.searchAutocomplete(q, {
+        rateKey,
+        ...(nearLatRaw !== undefined && Number.isFinite(nearLatRaw) ? { nearLat: nearLatRaw } : {}),
+        ...(nearLngRaw !== undefined && Number.isFinite(nearLngRaw) ? { nearLng: nearLngRaw } : {}),
+      });
+      return json(200, result);
+    }
+
+    if (method === 'GET' && path === '/api/v1/locations/reverse') {
+      const lat = Number(req.query.lat);
+      const lng = Number(req.query.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        throw new BadRequestError('Valid lat and lng query parameters are required');
+      }
+      const location = await LocationService.reverseGeocode(lat, lng);
+      return json(200, { location });
+    }
+
+    // ==========================================
     // DOMAIN 4 & 5: DISCOVERY & SWIPING
     // ==========================================
     if (method === 'GET' && path === '/api/v1/discovery/feed') {
       this.optionalAuthenticate(req);
-      const feed = DiscoveryService.getFeed(req.user?.userId);
+      const maxDistanceKm = this.parseMaxDistanceQuery(req.query.maxDistanceKm);
+      const feed = DiscoveryService.getFeed(req.user?.userId, { maxDistanceKm });
       return json(200, feed);
     }
 
@@ -682,7 +727,8 @@ export class BuddyApp {
     // ==========================================
     if (method === 'GET' && path === '/api/v1/matches') {
       this.authenticate(req);
-      const matches = MessagingService.listMatches(req.user!.userId);
+      const maxDistanceKm = this.parseMaxDistanceQuery(req.query.maxDistanceKm);
+      const matches = MessagingService.listMatches(req.user!.userId, { maxDistanceKm });
       return json(200, matches);
     }
 
@@ -850,7 +896,7 @@ export class BuddyApp {
         userA: {
           userId: req.user!.userId,
           displayName: userProfile.displayName,
-          suburb: userProfile.preferredSuburbs[0] || 'KAZHAKKOOTTAM',
+          suburb: userProfile.location?.area || userProfile.preferredSuburbs[0] || 'Metro Area',
           modality: userProfile.modality,
           bio: userProfile.bio,
           vectors: {
@@ -866,7 +912,7 @@ export class BuddyApp {
         userB: {
           userId: candidateId,
           displayName: candProfile.displayName,
-          suburb: candProfile.preferredSuburbs[0] || 'KAZHAKKOOTTAM',
+          suburb: candProfile.location?.area || candProfile.preferredSuburbs[0] || 'Metro Area',
           modality: candProfile.modality,
           bio: candProfile.bio,
           vectors: {

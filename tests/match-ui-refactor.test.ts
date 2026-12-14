@@ -217,14 +217,14 @@ describe('Match UI Refactor: Tokens, InfoCard/PropertyRow, Modality & Verified C
       assert.equal(withoutTooltips.includes(`>${hiddenLabel}<`), false, `Label "${hiddenLabel}" must not be visibly rendered`);
     }
 
-    // Work details merged inside About card below bio and above About badges (no separate Work and education card)
+    // Work details merged inside About card below Description -> Badges -> Occupation & remaining fields
     assert.equal(rendered.includes('>Work and education</h3>'), false, 'Separate Work and education card must be removed');
     assert.ok(rendered.includes('>About</h3>'), 'About card heading present');
     assert.ok(rendered.includes('Calm, tidy designer looking for a peaceful flat.'), 'Bio inside About card');
     const bioIdx = rendered.indexOf('Calm, tidy designer looking for a peaceful flat.');
-    const workIdx = rendered.indexOf('<span class="plain-kv-label">Occupation:</span>');
     const dietBadgeIdx = rendered.indexOf('data-param="food"');
-    assert.ok(bioIdx !== -1 && workIdx > bioIdx && dietBadgeIdx > workIdx, 'About card order must be Bio -> Work/Education rows -> About badges');
+    const workIdx = rendered.indexOf('<span class="plain-kv-label">Occupation:</span>');
+    assert.ok(bioIdx !== -1 && dietBadgeIdx > bioIdx && workIdx > dietBadgeIdx, 'About card order must be Description -> Badges -> Occupation');
     assert.ok(rendered.includes('class="plain-kv-row"'), 'Uses plain label: value rows');
     assert.ok(rendered.includes('<span class="plain-kv-label">Occupation:</span><span class="plain-kv-val">UX Designer</span>'));
     assert.ok(rendered.includes('<span class="plain-kv-label">Education / Company:</span><span class="plain-kv-val">Technopark</span>'));

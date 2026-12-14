@@ -7,6 +7,7 @@ import type {
   MoveInFlexibility,
 } from '../matching/matching.types.ts';
 import type { ProfilePhotoResponse } from '../users/users.types.ts';
+import type { PublicProfileLocation } from '../locations/location.service.ts';
 
 export interface DiscoveryCardLifestyleSummary {
   sleepPattern?: string;
@@ -36,6 +37,10 @@ export interface DiscoveryCardItem {
   verificationBadge: VerificationBadge;
   photos: ProfilePhotoResponse[];
   topHighlights: string[];
+  location?: PublicProfileLocation;
+  distanceKm?: number;
+  preferenceMatches?: number;
+  totalPreferences?: number;
   preferredSuburbs: TrivandrumSuburb[];
   interests?: string[];
   prompts?: Array<{ question: string; answer: string }>;

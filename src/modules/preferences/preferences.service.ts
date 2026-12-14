@@ -52,13 +52,50 @@ export class PreferencesService {
 
   static updatePreferences(userId: string, data: Partial<UserPreferences>): UserPreferences {
     const current = this.getPreferences(userId);
+    let nextMaxDistance = current.maxDistanceKm;
+    if (Object.prototype.hasOwnProperty.call(data, 'maxDistanceKm')) {
+      const rawDist = data.maxDistanceKm;
+      if (rawDist === null || rawDist === undefined) {
+        nextMaxDistance = null;
+      } else {
+        const num = Number(rawDist);
+        nextMaxDistance = Number.isFinite(num) && num >= 10 && num <= 100 ? Math.round(num) : null;
+      }
+    }
+    let nextMaxAgeGap = current.maxAgeGap;
+    if (Object.prototype.hasOwnProperty.call(data, 'maxAgeGap')) {
+      const rawGap = data.maxAgeGap;
+      if (rawGap === null || rawGap === undefined || (rawGap as any) === '') {
+        nextMaxAgeGap = null;
+      } else {
+        const gapNum = Number(rawGap);
+        nextMaxAgeGap = Number.isFinite(gapNum) && gapNum > 0 ? Math.round(gapNum) : null;
+      }
+    }
+    const nextModalities = Array.isArray(data.modalities)
+      ? data.modalities
+      : Array.isArray((data as any).preferredModalities)
+        ? (data as any).preferredModalities
+        : current.modalities;
+
     const updated: UserPreferences = {
       ...current,
       ...data,
+      modalities: nextModalities,
+      maxDistanceKm: nextMaxDistance,
+      maxAgeGap: nextMaxAgeGap,
       userId,
       updatedAt: new Date(),
     };
     db.userPreferences.set(userId, updated);
+
+    if (data.preferredGender) {
+      const profile = db.userProfiles.get(userId);
+      if (profile && profile.preferredGender !== data.preferredGender) {
+        profile.preferredGender = data.preferredGender;
+        profile.updatedAt = new Date();
+      }
+    }
     return updated;
   }
 

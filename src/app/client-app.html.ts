@@ -3741,6 +3741,120 @@ export function renderClientAppHtml(): string {
       min-height: 28px;
       align-items: center;
     }
+    .loc-gps-btn {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .loc-gps-btn:hover { background: var(--brand-tint); color: var(--brand-tint-text); }
+    .loc-reselect-warning {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #FEF3C7;
+      color: #92400E;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .discover-distance-bar {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 0;
+      border-bottom: 1px solid #F1F5F9;
+    }
+    .discover-distance-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .discover-distance-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .discover-distance-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .discover-distance-chip.is-active {
+      background: var(--brand-tint);
+      color: var(--brand-tint-text);
+      cursor: pointer;
+    }
+    .discover-slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .discover-slider-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--brand-primary);
+      cursor: pointer;
+      height: 22px;
+    }
+    .discover-slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .discover-loc-banner {
+      width: 100%;
+      background: #FEF3C7;
+      border: 1px solid rgba(217, 119, 6, 0.25);
+      color: #92400E;
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .discover-loc-banner-btn {
+      background: #92400E;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .chat-conv-dist {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
     .loc-chip {
       display: inline-flex;
       align-items: center;
@@ -3998,8 +4112,8 @@ export function renderClientAppHtml(): string {
           <img src="/logo/buddy-mark.svg" alt="" class="brand-logo-img" aria-hidden="true">
           <span class="brand-label">BUDDY</span>
         </div>
-        <div class="brand-location">
-          📍 Thiruvananthapuram, Kerala
+        <div class="brand-location" id="headerBrandLocation">
+          📍 Across India
         </div>
       </div>
 
@@ -4173,7 +4287,7 @@ export function renderClientAppHtml(): string {
         <div class="wizard-step" id="reg-step-3">
           <div class="step-title-group">
             <h2>When's your birthday & what do you do?</h2>
-            <p>Age verification ensures a safe 18+ community in Trivandrum.</p>
+            <p>Age verification ensures a safe 18+ community across cities.</p>
           </div>
 
           <div class="form-group" style="margin-top: 14px;">
@@ -4209,7 +4323,7 @@ export function renderClientAppHtml(): string {
             <div class="modality-select-card" data-modality="MODALITY_1" onclick="pickModalityCard('MODALITY_1', this)">
               <div class="modality-icon">🏠</div>
               <div class="modality-title">Have a Room</div>
-              <div class="modality-desc">I have a flat/room in Trivandrum and am searching for a flatmate to move in.</div>
+              <div class="modality-desc">I have a flat/room and am searching for a flatmate to move in.</div>
             </div>
 
             <div class="modality-select-card" data-modality="MODALITY_2" onclick="pickModalityCard('MODALITY_2', this)">
@@ -4233,7 +4347,7 @@ export function renderClientAppHtml(): string {
 
           <div class="wizard-actions">
             <button class="btn btn-secondary" onclick="goBackOnboardingStep()">← Back</button>
-            <button class="btn btn-primary" onclick="goToOnboardingStep(5)">Next: Suburbs →</button>
+            <button class="btn btn-primary" onclick="goToOnboardingStep(5)">Next: Location →</button>
           </div>
         </div>
 
@@ -4241,22 +4355,22 @@ export function renderClientAppHtml(): string {
         <div class="wizard-step" id="reg-step-5">
           <div class="step-title-group">
             <h2>Where & what budget?</h2>
-            <p>Select your preferred Trivandrum neighborhoods and maximum monthly budget per head.</p>
+            <p>Choose your city or neighborhood and maximum monthly budget per head.</p>
           </div>
 
-          <div class="form-group" style="margin-top: 14px;">
-            <label>Select Preferred Suburbs (Tap to select)</label>
-            <div class="suburb-pills-wrap" id="suburbPillsWrap">
-              <span class="suburb-pill selected" data-suburb="KAZHAKKOOTTAM" onclick="toggleSuburbPill('KAZHAKKOOTTAM', this)">Kazhakkoottam</span>
-              <span class="suburb-pill selected" data-suburb="KARIAVATTOM" onclick="toggleSuburbPill('KARIAVATTOM', this)">Kariavattom</span>
-              <span class="suburb-pill selected" data-suburb="SREEKARYAM" onclick="toggleSuburbPill('SREEKARYAM', this)">Sreekaryam</span>
-              <span class="suburb-pill" data-suburb="ULLOOR" onclick="toggleSuburbPill('ULLOOR', this)">Ulloor</span>
-              <span class="suburb-pill" data-suburb="PATTOM" onclick="toggleSuburbPill('PATTOM', this)">Pattom</span>
-              <span class="suburb-pill" data-suburb="KOWDIAR" onclick="toggleSuburbPill('KOWDIAR', this)">Kowdiar</span>
-              <span class="suburb-pill" data-suburb="VELLAYAMBALAM" onclick="toggleSuburbPill('VELLAYAMBALAM', this)">Vellayambalam</span>
-              <span class="suburb-pill" data-suburb="MANACAUD" onclick="toggleSuburbPill('MANACAUD', this)">Manacaud</span>
+          <div class="form-group" style="margin-top: 14px; position: relative;">
+            <label for="regLocSearchInput">Location</label>
+            <div class="loc-search-wrap" id="regLocSearchWrap">
+              <div style="position: relative; display: flex; align-items: center;">
+                <span style="position: absolute; left: 11px; font-size: 13px; color: var(--text-muted); pointer-events: none;">🔍</span>
+                <input type="text" id="regLocSearchInput" class="loc-search-input" placeholder="Search area, neighbourhood or city (e.g. Koramangala, Kakkanad, Kazhakkoottam)..." autocomplete="off" oninput="handleLocSearchInput(this.value, 'onboarding')" onkeydown="handleLocSearchKeydown(event, 'onboarding')" onfocus="handleLocSearchFocus('onboarding')">
+                <div id="regLocSearchSpinner" class="loc-spinner" style="display: none;"></div>
+              </div>
+              <div id="regLocSuggestionsDropdown" class="loc-suggestions-dropdown" style="display: none;" role="listbox"></div>
             </div>
-            <input type="hidden" id="regSuburbs" value="KAZHAKKOOTTAM, KARIAVATTOM, SREEKARYAM">
+            <button type="button" class="loc-gps-btn" onclick="useCurrentLocationFor('onboarding')">📍 Use current location</button>
+            <div id="regSelectedLocationChip" class="selected-loc-chips-wrap"></div>
+            <input type="hidden" id="regSuburbs" value="">
           </div>
 
           <div class="form-group" style="margin-top: 14px;">
@@ -4581,6 +4695,7 @@ export function renderClientAppHtml(): string {
          ========================================================= -->
     <section id="view-discover" class="view-panel active">
       <div class="discover-stage">
+        <div id="discoverLocationBanner" class="discover-loc-banner" style="display: none;"></div>
         <div class="card-deck-wrapper">
           <div class="card-stack" id="cardStack">
             <!-- Cards populated dynamically -->
@@ -4609,6 +4724,7 @@ export function renderClientAppHtml(): string {
             <span class="match-count-pill" id="matchesHeaderPill">0</span>
           </div>
         </div>
+        <div id="matchesLocationBanner" class="discover-loc-banner" style="display: none;"></div>
 
         <!-- Desktop Chat List (Screens >= 768px) -->
         <div class="desktop-match-grid chat-conv-list" id="desktopMatchGrid">
@@ -4794,7 +4910,7 @@ export function renderClientAppHtml(): string {
       <img src="/logo/buddy-mark.svg" alt="" style="height: 36px; width: auto; display: block; margin: 0 auto 12px auto;">
       <h2 style="font-size: 20px; font-weight: 800; color: var(--text);">Sign In to Buddy</h2>
       <p style="font-size: 13.5px; color: var(--text-muted); margin: 8px 0 20px 0; line-height: 1.5;" id="guestPromptText">
-        Please sign in or create a quick account to connect with flatmates and save your preferences in Trivandrum.
+        Please sign in or create a quick account to connect with flatmates and save your preferences.
       </p>
       <div style="display: flex; flex-direction: column; gap: 10px;">
         <button class="btn btn-primary" style="width: 100%; border-radius: 12px; padding: 12px; font-weight: 800;" onclick="closeGuestPromptModal(); navigateTab('profile');">
@@ -5053,7 +5169,7 @@ export function renderClientAppHtml(): string {
       const text = document.getElementById('guestPromptText');
       if (text) {
         text.textContent = (actionName === 'like')
-          ? 'Please sign in or create an account to express interest in roommate candidates in Trivandrum.'
+          ? 'Please sign in or create an account to express interest in compatible flatmates near you.'
           : 'Please sign in or create an account to pass or save your roommate preferences.';
       }
       if (modal) modal.classList.add('active');
@@ -5361,6 +5477,7 @@ export function renderClientAppHtml(): string {
           if (currentToken) {
             await fetch('/api/v1/auth/logout', {
               method: 'POST',
+              credentials: 'same-origin',
               headers: { 'Authorization': 'Bearer ' + currentToken }
             });
           }
@@ -5386,13 +5503,42 @@ export function renderClientAppHtml(): string {
       }
     }
 
+    async function tryRefreshAccessToken() {
+      try {
+        const res = await fetch('/api/v1/auth/refresh', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (data && data.accessToken) {
+          currentToken = data.accessToken;
+          try { localStorage.setItem('buddy_token', currentToken); } catch (e) {}
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
     async function loadUserProfile() {
       if (!currentToken) return;
       profModalityGateError = '';
       try {
-        const res = await fetch('/api/v1/profiles/me', {
+        let res = await fetch('/api/v1/profiles/me', {
+          credentials: 'same-origin',
           headers: { 'Authorization': 'Bearer ' + currentToken }
         });
+        if (res.status === 401 || res.status === 403) {
+          const refreshed = await tryRefreshAccessToken();
+          if (refreshed) {
+            res = await fetch('/api/v1/profiles/me', {
+              credentials: 'same-origin',
+              headers: { 'Authorization': 'Bearer ' + currentToken }
+            });
+          }
+        }
         if (res.ok) {
           const prof = await res.json();
           const savedAvatar = (prof.photos && prof.photos[0] && prof.photos[0].photoUrl) ? prof.photos[0].photoUrl : (prof.avatarUrl || '');
@@ -5460,7 +5606,18 @@ export function renderClientAppHtml(): string {
             updateHeaderUser(currentUser);
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        // Keep stored session during transient rebuild/network errors; restore cached summary if present
+        if (!currentUser) {
+          try {
+            const rawSavedUser = localStorage.getItem('buddy_user');
+            if (rawSavedUser) {
+              const parsed = JSON.parse(rawSavedUser);
+              if (parsed && parsed.id) currentUser = parsed;
+            }
+          } catch (err) {}
+        }
+      }
 
       try {
         const lRes = await fetch('/api/v1/lifestyle/me', {
@@ -5489,6 +5646,16 @@ export function renderClientAppHtml(): string {
     function updateHeaderUser(u) {
       const badge = document.getElementById('headerProfileBadge');
       const incompletePill = document.getElementById('headerIncompletePill');
+      const brandLocEl = document.getElementById('headerBrandLocation');
+
+      if (brandLocEl) {
+        const uLoc = u && u.profile && u.profile.location;
+        if (u && currentToken && uLoc && (uLoc.displayName || uLoc.area || uLoc.city)) {
+          brandLocEl.textContent = '📍 ' + (uLoc.displayName || [uLoc.area, uLoc.city].filter(Boolean).join(', '));
+        } else {
+          brandLocEl.textContent = '📍 Across India';
+        }
+      }
 
       if (!u || !currentToken) {
         if (badge) badge.style.display = 'none';
@@ -5531,6 +5698,8 @@ export function renderClientAppHtml(): string {
       preferredGender: 'ANY',
       modalities: [],
       maxBudget: 9500,
+      maxDistanceKm: null,
+      maxAgeGap: null,
       smokingHabits: [],
       dietaryTypes: [],
       sleepPatterns: [],
@@ -5681,7 +5850,7 @@ export function renderClientAppHtml(): string {
       religion: { label: 'Religion', icon: 'heart', defaultDescription: 'Religious or spiritual affiliation' },
       languages: { label: 'Languages', icon: 'language', defaultDescription: 'Languages spoken comfortably' },
       budget: { label: 'Budget', icon: 'wallet', defaultDescription: 'Monthly rent budget per person' },
-      location: { label: 'Location', icon: 'pin', defaultDescription: 'Preferred neighbourhoods in Trivandrum' },
+      location: { label: 'Location', icon: 'pin', defaultDescription: 'Area, city, and approximate distance from you' },
       roomPetsAllowed: {
         label: 'Pets allowed',
         icon: 'dog',
@@ -6398,6 +6567,30 @@ export function renderClientAppHtml(): string {
             await savePreferenceField('householdVibes', vals);
           }
         }
+      },
+      prefMaxAgeGap: {
+        id: 'prefMaxAgeGap',
+        type: 'single',
+        category: 'Preferences',
+        iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+        question: 'Preferred age difference?',
+        helper: 'Prefer flatmates within a closer age range (relaxed automatically if no matches)',
+        options: [
+          { value: 'ANY', label: 'Any Age', desc: 'No age restriction' },
+          { value: '2', label: 'Within ±2 years', desc: 'Peers very close in age' },
+          { value: '5', label: 'Within ±5 years', desc: 'Similar career/study stage' },
+          { value: '10', label: 'Within ±10 years', desc: 'Broad age compatibility' }
+        ],
+        onSave: async (val) => {
+          const gap = (val && val !== 'ANY') ? Number(val) : null;
+          if (draftPreferences) {
+            draftPreferences.maxAgeGap = gap;
+            updatePreferencesDirtyUi();
+          } else {
+            currentPreferences.maxAgeGap = gap;
+            await savePreferenceField('maxAgeGap', gap);
+          }
+        }
       }
     };
 
@@ -6453,6 +6646,7 @@ export function renderClientAppHtml(): string {
         case 'roomSubstancePolicy': return currentRoom?.substancePolicy || '';
         case 'roomCookingAllowed': return typeof currentRoom?.cookingAllowed === 'boolean' ? (currentRoom.cookingAllowed ? 'YES' : 'NO') : '';
         case 'prefGender': return pref.preferredGender || 'ANY';
+        case 'prefMaxAgeGap': return (typeof pref.maxAgeGap === 'number' && pref.maxAgeGap > 0) ? String(pref.maxAgeGap) : 'ANY';
         case 'prefModality': return pref.modalities || [];
         case 'prefSmoke': return pref.smokingHabits || [];
         case 'prefDiet': return pref.dietaryTypes || [];
@@ -6625,10 +6819,16 @@ export function renderClientAppHtml(): string {
 
     function normalizePreferencesObject(p) {
       const src = p || {};
+      const rawDist = src.maxDistanceKm;
+      const dist = (typeof rawDist === 'number' && Number.isFinite(rawDist) && rawDist >= 10 && rawDist <= 100)
+        ? Math.round(rawDist)
+        : null;
       return {
         preferredGender: src.preferredGender || 'ANY',
         modalities: Array.isArray(src.modalities) ? [...src.modalities].sort() : [],
         maxBudget: src.maxBudget === '' ? '' : Number(src.maxBudget ?? 9500),
+        maxDistanceKm: dist,
+        maxAgeGap: (typeof src.maxAgeGap === 'number' && src.maxAgeGap > 0) ? Math.round(src.maxAgeGap) : null,
         smokingHabits: Array.isArray(src.smokingHabits) ? [...src.smokingHabits].sort() : [],
         dietaryTypes: Array.isArray(src.dietaryTypes) ? [...src.dietaryTypes].sort() : [],
         sleepPatterns: Array.isArray(src.sleepPatterns) ? [...src.sleepPatterns].sort() : [],
@@ -6643,10 +6843,16 @@ export function renderClientAppHtml(): string {
 
     function clonePreferences(p) {
       const src = p || {};
+      const rawDist = src.maxDistanceKm;
+      const dist = (typeof rawDist === 'number' && Number.isFinite(rawDist) && rawDist >= 10 && rawDist <= 100)
+        ? Math.round(rawDist)
+        : null;
       return {
         preferredGender: src.preferredGender || 'ANY',
         modalities: Array.isArray(src.modalities) ? [...src.modalities] : [],
         maxBudget: Number(src.maxBudget ?? 9500),
+        maxDistanceKm: dist,
+        maxAgeGap: (typeof src.maxAgeGap === 'number' && src.maxAgeGap > 0) ? Math.round(src.maxAgeGap) : null,
         smokingHabits: Array.isArray(src.smokingHabits) ? [...src.smokingHabits] : [],
         dietaryTypes: Array.isArray(src.dietaryTypes) ? [...src.dietaryTypes] : [],
         sleepPatterns: Array.isArray(src.sleepPatterns) ? [...src.sleepPatterns] : [],
@@ -6686,8 +6892,12 @@ export function renderClientAppHtml(): string {
       }
 
       draftPreferences = clonePreferences(currentPreferences);
+      if (draftPreferences.maxDistanceKm === null && typeof activeDistanceFilterKm === 'number') {
+        draftPreferences.maxDistanceKm = activeDistanceFilterKm;
+      }
       savedPreferencesSnapshot = serializePreferences(draftPreferences);
       renderPreferencesOverview();
+      updateDistanceFilterUi(draftPreferences.maxDistanceKm);
       updatePreferencesDirtyUi();
 
       const alertBox = document.getElementById('preferencesAlertBox');
@@ -6726,9 +6936,14 @@ export function renderClientAppHtml(): string {
         ? p.householdVibes.map(getVibeDisplayLabel).join(', ')
         : 'Any Vibe';
 
+      const ageGapLabel = (typeof p.maxAgeGap === 'number' && p.maxAgeGap > 0)
+        ? ('Within ±' + p.maxAgeGap + ' years')
+        : 'Any Age';
+
       container.innerHTML =
         renderOverviewRowHtml('prefGender', 'Preferred Gender', getGenderPrefDisplayLabel(p.preferredGender), 'Preferences') +
         renderOverviewRowHtml('prefModality', 'Housing Arrangements', modLabels, 'Preferences') +
+        renderOverviewRowHtml('prefMaxAgeGap', 'Age Difference', ageGapLabel, 'Preferences') +
         '<div class="selection-overview-row" style="cursor: default;">' +
           '<div class="selection-overview-left">' +
             '<div class="selection-overview-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 6v12M15 9.5H9.5a2.5 2.5 0 0 1 0-5H13"/></svg></div>' +
@@ -6736,6 +6951,20 @@ export function renderClientAppHtml(): string {
           '</div>' +
           '<div class="selection-overview-right" style="max-width: 50%;">' +
             '<input type="number" id="prefBudgetInput" class="preferences-budget-input" value="' + escapeHtml(String(p.maxBudget ?? 9500)) + '" step="500" min="2000" max="35000" oninput="updatePreferenceBudgetDraft(this.value)" onchange="updatePreferenceBudgetDraft(this.value)">' +
+          '</div>' +
+        '</div>' +
+        '<div class="discover-distance-bar" id="prefDistanceBar">' +
+          '<div class="discover-distance-top">' +
+            '<label for="prefDistanceSlider" class="discover-distance-label">Distance</label>' +
+            '<span id="prefDistanceChip" class="discover-distance-chip">100+ km (All)</span>' +
+          '</div>' +
+          '<div class="discover-slider-row">' +
+            '<input type="range" id="prefDistanceSlider" min="10" max="110" step="10" value="' + escapeHtml(String(typeof p.maxDistanceKm === 'number' ? p.maxDistanceKm : 110)) + '" oninput="previewDistanceFilter(this.value)" onchange="applyDistanceFilter(this.value)" aria-label="Distance">' +
+            '<div class="discover-slider-ticks" aria-hidden="true">' +
+              '<span>10 km</span>' +
+              '<span>50 km</span>' +
+              '<span>100+ km</span>' +
+            '</div>' +
           '</div>' +
         '</div>' +
         renderOverviewRowHtml('prefSmoke', 'Smoking', smokeLabels, 'Preferences') +
@@ -6781,6 +7010,7 @@ export function renderClientAppHtml(): string {
       if (modal) modal.classList.remove('active');
       draftPreferences = clonePreferences(currentPreferences);
       savedPreferencesSnapshot = serializePreferences(draftPreferences);
+      updateDistanceFilterUi(draftPreferences.maxDistanceKm);
       updatePreferencesDirtyUi();
       const action = pendingPreferencesExitAction;
       pendingPreferencesExitAction = null;
@@ -6807,7 +7037,10 @@ export function renderClientAppHtml(): string {
 
       const payload = {
         ...(draftPreferences || currentPreferences || {}),
-        maxBudget: Math.round(parsedBudget)
+        maxBudget: Math.round(parsedBudget),
+        maxDistanceKm: (draftPreferences && typeof draftPreferences.maxDistanceKm === 'number')
+          ? draftPreferences.maxDistanceKm
+          : null
       };
 
       if (saveBtn) saveBtn.disabled = true;
@@ -6831,8 +7064,18 @@ export function renderClientAppHtml(): string {
           currentPreferences = { ...currentPreferences, ...payload };
         }
 
+        activeDistanceFilterKm = (typeof currentPreferences.maxDistanceKm === 'number')
+          ? currentPreferences.maxDistanceKm
+          : null;
+        try {
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.setItem('buddy_distance_filter', activeDistanceFilterKm !== null ? String(activeDistanceFilterKm) : 'all');
+          }
+        } catch (e) {}
+
         draftPreferences = clonePreferences(currentPreferences);
         savedPreferencesSnapshot = serializePreferences(draftPreferences);
+        updateDistanceFilterUi(activeDistanceFilterKm);
         updatePreferencesDirtyUi();
 
         await loadFeed();
@@ -6877,12 +7120,20 @@ export function renderClientAppHtml(): string {
         preferredGender: 'ANY',
         modalities: [],
         maxBudget: 25000,
+        maxDistanceKm: null,
+        maxAgeGap: null,
         smokingHabits: [],
         dietaryTypes: [],
         sleepPatterns: [],
         cleanlinessLevels: [],
         householdVibes: []
       };
+      activeDistanceFilterKm = null;
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('buddy_distance_filter', 'all');
+        }
+      } catch (e) {}
       if (currentToken) {
         try {
           await fetch('/api/v1/preferences/me', {
@@ -7717,7 +7968,12 @@ export function renderClientAppHtml(): string {
     function getMergedProfilePayload(updates) {
       const p = (currentUser && currentUser.profile) ? currentUser.profile : (currentUser || {});
       const birthDateStr = p.birthDate ? (typeof p.birthDate === 'string' ? p.birthDate.split('T')[0] : '1998-05-15') : '1998-05-15';
-      const suburbs = (p.preferredSuburbs && p.preferredSuburbs.length > 0) ? p.preferredSuburbs : ['KAZHAKKOOTTAM', 'KARIAVATTOM'];
+      const activeLoc = updates.location !== undefined
+        ? updates.location
+        : (currentSelectedLocation || p.location || null);
+      const suburbs = (updates.preferredSuburbs && updates.preferredSuburbs.length > 0)
+        ? updates.preferredSuburbs
+        : ((activeLoc && activeLoc.suburbCode) ? [activeLoc.suburbCode] : (Array.isArray(p.preferredSuburbs) ? p.preferredSuburbs : []));
 
       return {
         displayName: (updates.displayName !== undefined ? updates.displayName : (p.displayName !== undefined ? p.displayName : (currentUser.name || ''))).trim(),
@@ -7731,7 +7987,8 @@ export function renderClientAppHtml(): string {
         minBudget: updates.minBudget || p.minBudget || 3000,
         maxBudget: updates.maxBudget ? parseInt(updates.maxBudget, 10) : (p.maxBudget || 9500),
         moveInFlexibility: updates.moveInFlexibility || p.moveInFlexibility || 'WITHIN_1_MONTH',
-        preferredSuburbs: (updates.preferredSuburbs && updates.preferredSuburbs.length > 0) ? updates.preferredSuburbs : suburbs,
+        ...(activeLoc ? { location: activeLoc } : {}),
+        preferredSuburbs: suburbs,
         interests: updates.interests !== undefined ? updates.interests : (p.interests || []),
         isOnboardingCompleted: typeof updates.isOnboardingCompleted === 'boolean' ? updates.isOnboardingCompleted : (currentUser.isOnboardingCompleted !== false),
         registrationWizardDismissed: typeof updates.registrationWizardDismissed === 'boolean' ? updates.registrationWizardDismissed : isRegistrationWizardDismissed(currentUser)
@@ -7778,95 +8035,178 @@ export function renderClientAppHtml(): string {
         .replace(/'/g, '&#39;');
     }
 
-    // Curated local dataset with verified coordinates for instant & offline map search
+    // Curated pan-India locality dataset for instant & offline place suggestions
     const LOCAL_MAP_LOCATIONS = [
-      { id: 'tvm-kazhakkoottam', placeId: 'osm-2442461', name: 'Kazhakkoottam', displayName: 'Kazhakkoottam, Thiruvananthapuram, Kerala, India', lat: 8.5686, lng: 76.8731, suburbCode: 'KAZHAKKOOTTAM' },
-      { id: 'tvm-technopark', placeId: 'osm-2442462', name: 'Technopark', displayName: 'Technopark Campus, Kazhakkoottam, Thiruvananthapuram, Kerala, India', lat: 8.5566, lng: 76.8820, suburbCode: 'KAZHAKKOOTTAM' },
-      { id: 'tvm-kariavattom', placeId: 'osm-2442463', name: 'Kariavattom', displayName: 'Kariavattom, Thiruvananthapuram, Kerala, India', lat: 8.5583, lng: 76.8833, suburbCode: 'KARIAVATTOM' },
-      { id: 'tvm-ku-campus', placeId: 'osm-2442464', name: 'Kerala University Campus', displayName: 'University of Kerala Campus, Kariavattom, Thiruvananthapuram, Kerala, India', lat: 8.5574, lng: 76.8845, suburbCode: 'KARIAVATTOM' },
-      { id: 'tvm-pangappara', placeId: 'osm-2442465', name: 'Pangappara', displayName: 'Pangappara, Thiruvananthapuram, Kerala, India', lat: 8.5512, lng: 76.8920, suburbCode: 'KARIAVATTOM' },
-      { id: 'tvm-sreekaryam', placeId: 'osm-2442466', name: 'Sreekaryam', displayName: 'Sreekaryam, Thiruvananthapuram, Kerala, India', lat: 8.5489, lng: 76.9161, suburbCode: 'SREEKARYAM' },
-      { id: 'tvm-cet', placeId: 'osm-2442467', name: 'CET (College of Engineering Trivandrum)', displayName: 'College of Engineering Trivandrum, Sreekaryam, Thiruvananthapuram, Kerala, India', lat: 8.5444, lng: 76.9063, suburbCode: 'SREEKARYAM' },
-      { id: 'tvm-kulathoor', placeId: 'osm-2442468', name: 'Kulathoor', displayName: 'Kulathoor, Kazhakkoottam, Thiruvananthapuram, Kerala, India', lat: 8.5471, lng: 76.8627, suburbCode: 'KAZHAKKOOTTAM' },
-      { id: 'tvm-akkulam', placeId: 'osm-2442469', name: 'Akkulam', displayName: 'Akkulam, Thiruvananthapuram, Kerala, India', lat: 8.5262, lng: 76.8973, suburbCode: 'ULLOOR' },
-      { id: 'tvm-ulloor', placeId: 'osm-2442470', name: 'Ulloor', displayName: 'Ulloor, Thiruvananthapuram, Kerala, India', lat: 8.5284, lng: 76.9272, suburbCode: 'ULLOOR' },
-      { id: 'tvm-medcollege', placeId: 'osm-2442471', name: 'Medical College', displayName: 'Government Medical College, Ulloor, Thiruvananthapuram, Kerala, India', lat: 8.5222, lng: 76.9281, suburbCode: 'ULLOOR' },
-      { id: 'tvm-pattom', placeId: 'osm-2442472', name: 'Pattom', displayName: 'Pattom, Thiruvananthapuram, Kerala, India', lat: 8.5204, lng: 76.9406, suburbCode: 'PATTOM' },
-      { id: 'tvm-palayam', placeId: 'osm-2442473', name: 'Palayam', displayName: 'Palayam, Thiruvananthapuram, Kerala, India', lat: 8.5029, lng: 76.9529, suburbCode: 'PATTOM' },
-      { id: 'tvm-kowdiar', placeId: 'osm-2442474', name: 'Kowdiar', displayName: 'Kowdiar, Thiruvananthapuram, Kerala, India', lat: 8.5244, lng: 76.9602, suburbCode: 'KOWDIAR' },
-      { id: 'tvm-vellayambalam', placeId: 'osm-2442475', name: 'Vellayambalam', displayName: 'Vellayambalam, Thiruvananthapuram, Kerala, India', lat: 8.5135, lng: 76.9582, suburbCode: 'VELLAYAMBALAM' },
-      { id: 'tvm-sasthamangalam', placeId: 'osm-2442476', name: 'Sasthamangalam', displayName: 'Sasthamangalam, Thiruvananthapuram, Kerala, India', lat: 8.5117, lng: 76.9742, suburbCode: 'KOWDIAR' },
-      { id: 'tvm-peroorkada', placeId: 'osm-2442477', name: 'Peroorkada', displayName: 'Peroorkada, Thiruvananthapuram, Kerala, India', lat: 8.5367, lng: 76.9687, suburbCode: 'KOWDIAR' },
-      { id: 'tvm-vazhuthacaud', placeId: 'osm-2442478', name: 'Vazhuthacaud', displayName: 'Vazhuthacaud, Thiruvananthapuram, Kerala, India', lat: 8.4988, lng: 76.9610, suburbCode: 'VELLAYAMBALAM' },
-      { id: 'tvm-thampanoor', placeId: 'osm-2442479', name: 'Thampanoor', displayName: 'Thampanoor Central, Thiruvananthapuram, Kerala, India', lat: 8.4901, lng: 76.9528, suburbCode: 'MANACAUD' },
-      { id: 'tvm-manacaud', placeId: 'osm-2442480', name: 'Manacaud', displayName: 'Manacaud, Thiruvananthapuram, Kerala, India', lat: 8.4735, lng: 76.9535, suburbCode: 'MANACAUD' },
-      { id: 'tvm-poojappura', placeId: 'osm-2442481', name: 'Poojappura', displayName: 'Poojappura, Thiruvananthapuram, Kerala, India', lat: 8.4930, lng: 76.9740, suburbCode: 'MANACAUD' }
+      // Thiruvananthapuram
+      { id: 'curated-tvm-kazhakkoottam', placeId: 'curated-tvm-kazhakkoottam', name: 'Kazhakkoottam', area: 'Kazhakkoottam', city: 'Thiruvananthapuram', displayName: 'Kazhakkoottam, Thiruvananthapuram', lat: 8.5686, lng: 76.8731, latitude: 8.5686, longitude: 76.8731, provider: 'curated', providerPlaceId: 'curated-tvm-kazhakkoottam', suburbCode: 'KAZHAKKOOTTAM' },
+      { id: 'curated-tvm-technopark', placeId: 'curated-tvm-technopark', name: 'Technopark', area: 'Technopark', city: 'Thiruvananthapuram', displayName: 'Technopark, Thiruvananthapuram', lat: 8.5566, lng: 76.8820, latitude: 8.5566, longitude: 76.8820, provider: 'curated', providerPlaceId: 'curated-tvm-technopark', suburbCode: 'KAZHAKKOOTTAM' },
+      { id: 'curated-tvm-kariavattom', placeId: 'curated-tvm-kariavattom', name: 'Kariavattom', area: 'Kariavattom', city: 'Thiruvananthapuram', displayName: 'Kariavattom, Thiruvananthapuram', lat: 8.5583, lng: 76.8833, latitude: 8.5583, longitude: 76.8833, provider: 'curated', providerPlaceId: 'curated-tvm-kariavattom', suburbCode: 'KARIAVATTOM' },
+      { id: 'curated-tvm-sreekaryam', placeId: 'curated-tvm-sreekaryam', name: 'Sreekaryam', area: 'Sreekaryam', city: 'Thiruvananthapuram', displayName: 'Sreekaryam, Thiruvananthapuram', lat: 8.5489, lng: 76.9161, latitude: 8.5489, longitude: 76.9161, provider: 'curated', providerPlaceId: 'curated-tvm-sreekaryam', suburbCode: 'SREEKARYAM' },
+      { id: 'curated-tvm-ulloor', placeId: 'curated-tvm-ulloor', name: 'Ulloor', area: 'Ulloor', city: 'Thiruvananthapuram', displayName: 'Ulloor, Thiruvananthapuram', lat: 8.5284, lng: 76.9272, latitude: 8.5284, longitude: 76.9272, provider: 'curated', providerPlaceId: 'curated-tvm-ulloor', suburbCode: 'ULLOOR' },
+      { id: 'curated-tvm-pattom', placeId: 'curated-tvm-pattom', name: 'Pattom', area: 'Pattom', city: 'Thiruvananthapuram', displayName: 'Pattom, Thiruvananthapuram', lat: 8.5204, lng: 76.9406, latitude: 8.5204, longitude: 76.9406, provider: 'curated', providerPlaceId: 'curated-tvm-pattom', suburbCode: 'PATTOM' },
+      { id: 'curated-tvm-kowdiar', placeId: 'curated-tvm-kowdiar', name: 'Kowdiar', area: 'Kowdiar', city: 'Thiruvananthapuram', displayName: 'Kowdiar, Thiruvananthapuram', lat: 8.5244, lng: 76.9602, latitude: 8.5244, longitude: 76.9602, provider: 'curated', providerPlaceId: 'curated-tvm-kowdiar', suburbCode: 'KOWDIAR' },
+      { id: 'curated-tvm-vellayambalam', placeId: 'curated-tvm-vellayambalam', name: 'Vellayambalam', area: 'Vellayambalam', city: 'Thiruvananthapuram', displayName: 'Vellayambalam, Thiruvananthapuram', lat: 8.5135, lng: 76.9582, latitude: 8.5135, longitude: 76.9582, provider: 'curated', providerPlaceId: 'curated-tvm-vellayambalam', suburbCode: 'VELLAYAMBALAM' },
+      { id: 'curated-tvm-manacaud', placeId: 'curated-tvm-manacaud', name: 'Manacaud', area: 'Manacaud', city: 'Thiruvananthapuram', displayName: 'Manacaud, Thiruvananthapuram', lat: 8.4735, lng: 76.9535, latitude: 8.4735, longitude: 76.9535, provider: 'curated', providerPlaceId: 'curated-tvm-manacaud', suburbCode: 'MANACAUD' },
+      // Kochi
+      { id: 'curated-cok-kakkanad', placeId: 'curated-cok-kakkanad', name: 'Kakkanad', area: 'Kakkanad', city: 'Kochi', displayName: 'Kakkanad, Kochi', lat: 10.0159, lng: 76.3419, latitude: 10.0159, longitude: 76.3419, provider: 'curated', providerPlaceId: 'curated-cok-kakkanad' },
+      { id: 'curated-cok-infopark', placeId: 'curated-cok-infopark', name: 'Infopark', area: 'Infopark', city: 'Kochi', displayName: 'Infopark, Kakkanad, Kochi', lat: 10.0102, lng: 76.3612, latitude: 10.0102, longitude: 76.3612, provider: 'curated', providerPlaceId: 'curated-cok-infopark' },
+      { id: 'curated-cok-edappally', placeId: 'curated-cok-edappally', name: 'Edappally', area: 'Edappally', city: 'Kochi', displayName: 'Edappally, Kochi', lat: 10.0261, lng: 76.3125, latitude: 10.0261, longitude: 76.3125, provider: 'curated', providerPlaceId: 'curated-cok-edappally' },
+      { id: 'curated-cok-kaloor', placeId: 'curated-cok-kaloor', name: 'Kaloor', area: 'Kaloor', city: 'Kochi', displayName: 'Kaloor, Kochi', lat: 9.9949, lng: 76.2921, latitude: 9.9949, longitude: 76.2921, provider: 'curated', providerPlaceId: 'curated-cok-kaloor' },
+      // Kozhikode
+      { id: 'curated-ccj-cyberpark', placeId: 'curated-ccj-cyberpark', name: 'Cyberpark', area: 'Cyberpark', city: 'Kozhikode', displayName: 'Cyberpark, Kozhikode', lat: 11.2449, lng: 75.8336, latitude: 11.2449, longitude: 75.8336, provider: 'curated', providerPlaceId: 'curated-ccj-cyberpark' },
+      { id: 'curated-ccj-mavoor', placeId: 'curated-ccj-mavoor', name: 'Mavoor Road', area: 'Mavoor Road', city: 'Kozhikode', displayName: 'Mavoor Road, Kozhikode', lat: 11.2588, lng: 75.7804, latitude: 11.2588, longitude: 75.7804, provider: 'curated', providerPlaceId: 'curated-ccj-mavoor' },
+      // Bengaluru
+      { id: 'curated-blr-koramangala', placeId: 'curated-blr-koramangala', name: 'Koramangala', area: 'Koramangala', city: 'Bengaluru', displayName: 'Koramangala, Bengaluru', lat: 12.9352, lng: 77.6245, latitude: 12.9352, longitude: 77.6245, provider: 'curated', providerPlaceId: 'curated-blr-koramangala' },
+      { id: 'curated-blr-indiranagar', placeId: 'curated-blr-indiranagar', name: 'Indiranagar', area: 'Indiranagar', city: 'Bengaluru', displayName: 'Indiranagar, Bengaluru', lat: 12.9784, lng: 77.6408, latitude: 12.9784, longitude: 77.6408, provider: 'curated', providerPlaceId: 'curated-blr-indiranagar' },
+      { id: 'curated-blr-hsr', placeId: 'curated-blr-hsr', name: 'HSR Layout', area: 'HSR Layout', city: 'Bengaluru', displayName: 'HSR Layout, Bengaluru', lat: 12.9116, lng: 77.6389, latitude: 12.9116, longitude: 77.6389, provider: 'curated', providerPlaceId: 'curated-blr-hsr' },
+      { id: 'curated-blr-whitefield', placeId: 'curated-blr-whitefield', name: 'Whitefield', area: 'Whitefield', city: 'Bengaluru', displayName: 'Whitefield, Bengaluru', lat: 12.9698, lng: 77.7500, latitude: 12.9698, longitude: 77.7500, provider: 'curated', providerPlaceId: 'curated-blr-whitefield' },
+      // Chennai
+      { id: 'curated-maa-sholinganallur', placeId: 'curated-maa-sholinganallur', name: 'Sholinganallur', area: 'Sholinganallur', city: 'Chennai', displayName: 'Sholinganallur, OMR, Chennai', lat: 12.9010, lng: 80.2279, latitude: 12.9010, longitude: 80.2279, provider: 'curated', providerPlaceId: 'curated-maa-sholinganallur' },
+      { id: 'curated-maa-velachery', placeId: 'curated-maa-velachery', name: 'Velachery', area: 'Velachery', city: 'Chennai', displayName: 'Velachery, Chennai', lat: 12.9815, lng: 80.2180, latitude: 12.9815, longitude: 80.2180, provider: 'curated', providerPlaceId: 'curated-maa-velachery' },
+      { id: 'curated-maa-adyar', placeId: 'curated-maa-adyar', name: 'Adyar', area: 'Adyar', city: 'Chennai', displayName: 'Adyar, Chennai', lat: 13.0012, lng: 80.2565, latitude: 13.0012, longitude: 80.2565, provider: 'curated', providerPlaceId: 'curated-maa-adyar' },
+      // Hyderabad, Pune, Mumbai, Delhi NCR
+      { id: 'curated-hyd-hitec', placeId: 'curated-hyd-hitec', name: 'HITEC City', area: 'HITEC City', city: 'Hyderabad', displayName: 'HITEC City, Hyderabad', lat: 17.4435, lng: 78.3772, latitude: 17.4435, longitude: 78.3772, provider: 'curated', providerPlaceId: 'curated-hyd-hitec' },
+      { id: 'curated-pnq-hinjewadi', placeId: 'curated-pnq-hinjewadi', name: 'Hinjewadi', area: 'Hinjewadi', city: 'Pune', displayName: 'Hinjewadi, Pune', lat: 18.5913, lng: 73.7389, latitude: 18.5913, longitude: 73.7389, provider: 'curated', providerPlaceId: 'curated-pnq-hinjewadi' },
+      { id: 'curated-bom-powai', placeId: 'curated-bom-powai', name: 'Powai', area: 'Powai', city: 'Mumbai', displayName: 'Powai, Mumbai', lat: 19.1176, lng: 72.9060, latitude: 19.1176, longitude: 72.9060, provider: 'curated', providerPlaceId: 'curated-bom-powai' },
+      { id: 'curated-del-cybercity', placeId: 'curated-del-cybercity', name: 'Cyber City', area: 'Cyber City', city: 'Gurugram', displayName: 'Cyber City, Gurugram', lat: 28.4950, lng: 77.0895, latitude: 28.4950, longitude: 77.0895, provider: 'curated', providerPlaceId: 'curated-del-cybercity' }
     ];
 
+    var currentSelectedLocation = null;
     var currentSelectedLocations = [];
+    var onboardingSelectedLocation = null;
     var locSearchDebounceTimer = null;
     var activeLocSuggestionIndex = -1;
     var currentLocSuggestions = [];
+    var activeLocSearchTarget = 'profile';
 
-    function initProfileLocations(profile) {
-      if (profile && profile.preferredLocations && Array.isArray(profile.preferredLocations) && profile.preferredLocations.length > 0) {
-        currentSelectedLocations = profile.preferredLocations.map(l => ({ ...l }));
+    function toNormalizedLocationObj(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const area = String(raw.area || raw.name || '').trim();
+      const city = String(raw.city || '').trim();
+      const displayName = String(raw.displayName || [area, city].filter(Boolean).join(', ') || area).trim();
+      if (!displayName) return null;
+      const lat = raw.latitude !== undefined ? raw.latitude : raw.lat;
+      const lng = raw.longitude !== undefined ? raw.longitude : raw.lng;
+      const placeId = String(raw.providerPlaceId || raw.placeId || raw.id || '');
+      return {
+        id: raw.id || placeId || ('loc-' + displayName.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
+        placeId,
+        providerPlaceId: placeId,
+        provider: String(raw.provider || 'curated'),
+        name: area || displayName,
+        area: area || displayName,
+        city,
+        displayName,
+        lat: typeof lat === 'number' ? lat : undefined,
+        lng: typeof lng === 'number' ? lng : undefined,
+        latitude: typeof lat === 'number' ? lat : undefined,
+        longitude: typeof lng === 'number' ? lng : undefined,
+        suburbCode: raw.suburbCode || undefined,
+        needsReselect: Boolean(raw.needsReselect)
+      };
+    }
+
+    function setSingleSelectedLocation(loc, target) {
+      const normalized = toNormalizedLocationObj(loc);
+      if (target === 'onboarding') {
+        onboardingSelectedLocation = normalized;
+        renderSingleLocationChip('onboarding');
         return;
       }
-      const legacySubs = (profile && profile.preferredSuburbs && profile.preferredSuburbs.length > 0)
-        ? profile.preferredSuburbs
-        : ['KAZHAKKOOTTAM', 'KARIAVATTOM'];
-      currentSelectedLocations = legacySubs.map(subCode => {
-        const found = LOCAL_MAP_LOCATIONS.find(l => l.suburbCode === subCode.toUpperCase() || l.name.toUpperCase() === subCode.toUpperCase());
+      currentSelectedLocation = normalized;
+      currentSelectedLocations = normalized ? [normalized] : [];
+      renderSelectedLocationsChips();
+    }
+
+    function initProfileLocations(profile) {
+      if (profile && profile.location && typeof profile.location === 'object') {
+        setSingleSelectedLocation(profile.location, 'profile');
+        return;
+      }
+      if (profile && profile.preferredLocations && Array.isArray(profile.preferredLocations) && profile.preferredLocations.length > 0) {
+        setSingleSelectedLocation(profile.preferredLocations[0], 'profile');
+        return;
+      }
+      if (profile && profile.preferredSuburbs && profile.preferredSuburbs.length > 0) {
+        const firstCode = String(profile.preferredSuburbs[0]).trim();
+        const found = LOCAL_MAP_LOCATIONS.find(l => l.suburbCode === firstCode.toUpperCase() || l.area.toUpperCase() === firstCode.toUpperCase());
         if (found) {
-          return { ...found };
+          setSingleSelectedLocation(found, 'profile');
+          return;
         }
-        const name = subCode.charAt(0).toUpperCase() + subCode.slice(1).toLowerCase().replace(/_/g, ' ');
+        const name = firstCode.charAt(0).toUpperCase() + firstCode.slice(1).toLowerCase().replace(/_/g, ' ');
+        setSingleSelectedLocation({
+          id: 'migrated-' + firstCode.toLowerCase(),
+          placeId: '',
+          name,
+          area: name,
+          city: '',
+          displayName: name,
+          suburbCode: firstCode.toUpperCase(),
+          needsReselect: true
+        }, 'profile');
+        return;
+      }
+      setSingleSelectedLocation(null, 'profile');
+    }
+
+    function getLocationTargetEls(target) {
+      if (target === 'onboarding') {
         return {
-          id: 'migrated-' + subCode.toLowerCase(),
-          placeId: 'legacy-' + subCode.toLowerCase(),
-          name: name,
-          displayName: name + ', Thiruvananthapuram, Kerala, India',
-          lat: 8.5241,
-          lng: 76.9366,
-          suburbCode: subCode.toUpperCase()
+          wrap: document.getElementById('regSelectedLocationChip'),
+          dropdown: document.getElementById('regLocSuggestionsDropdown'),
+          spinner: document.getElementById('regLocSearchSpinner'),
+          input: document.getElementById('regLocSearchInput')
         };
-      });
+      }
+      return {
+        wrap: document.getElementById('profSelectedLocationsChips'),
+        dropdown: document.getElementById('locSuggestionsDropdown'),
+        spinner: document.getElementById('locSearchSpinner'),
+        input: document.getElementById('profLocSearchInput')
+      };
+    }
+
+    function renderSingleLocationChip(target) {
+      const mode = target === 'onboarding' ? 'onboarding' : 'profile';
+      const { wrap } = getLocationTargetEls(mode);
+      const loc = mode === 'onboarding' ? onboardingSelectedLocation : currentSelectedLocation;
+      if (!wrap) return;
+
+      if (!loc) {
+        wrap.innerHTML = '<span style="font-size: 12px; color: var(--text-muted); font-style: italic;">No location selected yet. Search above or use your current location.</span>';
+        return;
+      }
+
+      const reselectHtml = loc.needsReselect
+        ? '<div class="loc-reselect-warning">We kept your previous area name, but could not verify coordinates. Please search and select your Location again.</div>'
+        : '';
+
+      wrap.innerHTML =
+        '<div class="loc-chip" data-id="' + escapeHtml(loc.id) + '">' +
+          '<span class="loc-chip-pin">📍</span>' +
+          '<span class="loc-chip-text" title="' + escapeHtml(loc.displayName) + '">' + escapeHtml(loc.displayName) + '</span>' +
+          '<button type="button" class="loc-chip-remove" onclick="removeSelectedLocation(&apos;' + escapeHtml(loc.id) + '&apos;, &apos;' + mode + '&apos;)" aria-label="Clear location">×</button>' +
+        '</div>' + reselectHtml;
     }
 
     function renderSelectedLocationsChips() {
-      const wrap = document.getElementById('profSelectedLocationsChips');
-      const countBadge = document.getElementById('locCountBadge');
-      if (countBadge) {
-        countBadge.textContent = currentSelectedLocations.length + ' / 5 selected';
-      }
-      if (!wrap) return;
-
-      if (currentSelectedLocations.length === 0) {
-        wrap.innerHTML = '<span style="font-size: 12px; color: var(--text-muted); font-style: italic;">No locations selected yet. Search and choose up to 5 areas above.</span>';
-        return;
-      }
-
-      wrap.innerHTML = currentSelectedLocations.map(loc => 
-        '<div class="loc-chip" data-id="' + escapeHtml(loc.id) + '">' +
-          '<span class="loc-chip-pin">📍</span>' +
-          '<span class="loc-chip-text" title="' + escapeHtml(loc.displayName) + '">' + escapeHtml(loc.name) + '</span>' +
-          '<button type="button" class="loc-chip-remove" onclick="removeSelectedLocation(&apos;' + escapeHtml(loc.id) + '&apos;)" aria-label="Remove ' + escapeHtml(loc.name) + '">×</button>' +
-        '</div>'
-      ).join('');
+      renderSingleLocationChip('profile');
     }
 
-    function removeSelectedLocation(id) {
-      currentSelectedLocations = currentSelectedLocations.filter(loc => loc.id !== id);
-      renderSelectedLocationsChips();
-      triggerAutoSave('prof-sec-housing', 'immediate');
+    function removeSelectedLocation(id, target) {
+      const mode = target === 'onboarding' ? 'onboarding' : 'profile';
+      setSingleSelectedLocation(null, mode);
+      if (mode === 'profile') {
+        triggerAutoSave('prof-sec-housing', 'immediate');
+      }
     }
 
-    function handleLocSearchInput(val) {
+    function handleLocSearchInput(val, target) {
+      activeLocSearchTarget = target === 'onboarding' ? 'onboarding' : 'profile';
       clearTimeout(locSearchDebounceTimer);
       const query = (val || '').trim();
-      const dropdown = document.getElementById('locSuggestionsDropdown');
-      const spinner = document.getElementById('locSearchSpinner');
+      const { dropdown, spinner } = getLocationTargetEls(activeLocSearchTarget);
 
       if (query.length < 2) {
         if (dropdown) dropdown.style.display = 'none';
@@ -7879,111 +8219,109 @@ export function renderClientAppHtml(): string {
       if (spinner) spinner.style.display = 'block';
 
       locSearchDebounceTimer = setTimeout(async () => {
-        await executeLocationSearch(query);
+        await executeLocationSearch(query, activeLocSearchTarget);
       }, 300);
     }
 
-    function handleLocSearchFocus() {
-      const input = document.getElementById('profLocSearchInput');
-      if (input && input.value.trim().length >= 2 && currentLocSuggestions.length > 0) {
-        const dropdown = document.getElementById('locSuggestionsDropdown');
-        if (dropdown) {
-          dropdown.style.display = 'block';
-          positionLocationDropdown();
-        }
+    function handleLocSearchFocus(target) {
+      activeLocSearchTarget = target === 'onboarding' ? 'onboarding' : 'profile';
+      const { input, dropdown } = getLocationTargetEls(activeLocSearchTarget);
+      if (input && input.value.trim().length >= 2 && currentLocSuggestions.length > 0 && dropdown) {
+        dropdown.style.display = 'block';
+        positionLocationDropdown(activeLocSearchTarget);
       }
     }
 
-    async function executeLocationSearch(query) {
-      const spinner = document.getElementById('locSearchSpinner');
-      const dropdown = document.getElementById('locSuggestionsDropdown');
+    async function executeLocationSearch(query, target) {
+      const mode = target === 'onboarding' ? 'onboarding' : 'profile';
+      activeLocSearchTarget = mode;
+      const { spinner, dropdown } = getLocationTargetEls(mode);
       if (!dropdown) return;
 
       const qLower = query.toLowerCase();
-      const localMatches = LOCAL_MAP_LOCATIONS.filter(item => 
-        item.name.toLowerCase().includes(qLower) || 
+      const localMatches = LOCAL_MAP_LOCATIONS.filter(item =>
+        item.name.toLowerCase().includes(qLower) ||
         item.displayName.toLowerCase().includes(qLower)
       );
 
-      let fetchedResults = [];
-      let fetchError = false;
+      let proxyResults = [];
+      let proxyError = false;
+      let degraded = false;
 
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000);
-        const encodedQ = encodeURIComponent(query + ' Trivandrum');
-        const res = await fetch('https://nominatim.openstreetmap.org/search?q=' + encodedQ + '&format=json&addressdetails=1&limit=5&countrycodes=in', {
+        const timeoutId = setTimeout(() => controller.abort(), 3000);
+        const params = new URLSearchParams({ q: query });
+        if (currentSelectedLocation && typeof currentSelectedLocation.latitude === 'number') {
+          params.set('nearLat', String(currentSelectedLocation.latitude));
+          params.set('nearLng', String(currentSelectedLocation.longitude));
+        }
+        const headers = {};
+        if (currentToken) headers['Authorization'] = 'Bearer ' + currentToken;
+        const res = await fetch('/api/v1/locations/autocomplete?' + params.toString(), {
           signal: controller.signal,
-          headers: { 'Accept': 'application/json' }
+          headers
         });
         clearTimeout(timeoutId);
 
         if (res.ok) {
           const data = await res.json();
-          if (Array.isArray(data)) {
-            fetchedResults = data.map(item => {
-              const addr = item.address || {};
-              const shortName = addr.suburb || addr.neighbourhood || addr.city_district || addr.town || addr.village || item.name || query;
-              return {
-                id: 'osm-' + item.place_id,
-                placeId: String(item.place_id),
-                name: shortName,
-                displayName: item.display_name,
-                lat: parseFloat(item.lat),
-                lng: parseFloat(item.lon),
-                suburbCode: (shortName || '').toUpperCase().replace(/[^A-Z]/g, '')
-              };
-            });
+          degraded = Boolean(data && data.degraded);
+          if (data && Array.isArray(data.suggestions)) {
+            proxyResults = data.suggestions.map(toNormalizedLocationObj).filter(Boolean);
           }
         } else {
-          fetchError = true;
+          proxyError = true;
         }
       } catch (err) {
-        fetchError = true;
+        proxyError = true;
       } finally {
         if (spinner) spinner.style.display = 'none';
       }
 
-      const combined = [...localMatches];
-      for (const item of fetchedResults) {
-        if (!combined.some(c => c.name.toLowerCase() === item.name.toLowerCase())) {
+      const combined = [...proxyResults];
+      for (const item of localMatches) {
+        if (!combined.some(c => c.displayName.toLowerCase() === item.displayName.toLowerCase())) {
           combined.push(item);
         }
       }
 
-      currentLocSuggestions = combined.slice(0, 6);
+      currentLocSuggestions = combined.slice(0, 8);
       activeLocSuggestionIndex = -1;
-      renderLocationSuggestions(currentLocSuggestions, fetchError && combined.length === 0);
+      renderLocationSuggestions(currentLocSuggestions, (proxyError || degraded) && currentLocSuggestions.length === 0, mode);
     }
 
-    function renderLocationSuggestions(suggestions, hasOfflineError) {
-      const dropdown = document.getElementById('locSuggestionsDropdown');
+    function renderLocationSuggestions(suggestions, hasOfflineError, target) {
+      const mode = target === 'onboarding' ? 'onboarding' : 'profile';
+      const { dropdown } = getLocationTargetEls(mode);
       if (!dropdown) return;
 
       if (hasOfflineError) {
-        dropdown.innerHTML = '<div class="loc-error-item">⚠️ Location map service temporarily offline. Try another query or check connection.</div>';
+        dropdown.innerHTML = '<div class="loc-error-item">⚠️ Location search temporarily unavailable. Try a major city/area name.</div>';
         dropdown.style.display = 'block';
-        positionLocationDropdown();
+        positionLocationDropdown(mode);
         return;
       }
 
       if (!suggestions || suggestions.length === 0) {
         dropdown.innerHTML = '<div class="loc-empty-item">No locations found</div>';
         dropdown.style.display = 'block';
-        positionLocationDropdown();
+        positionLocationDropdown(mode);
         return;
       }
 
+      const activeLoc = mode === 'onboarding' ? onboardingSelectedLocation : currentSelectedLocation;
       dropdown.innerHTML = suggestions.map((item, idx) => {
-        const isSelected = currentSelectedLocations.some(l => 
-          (l.placeId && l.placeId === item.placeId) || 
-          l.name.toLowerCase() === item.name.toLowerCase()
+        const isSelected = Boolean(
+          activeLoc &&
+          ((activeLoc.providerPlaceId && item.providerPlaceId && activeLoc.providerPlaceId === item.providerPlaceId) ||
+            activeLoc.displayName.toLowerCase() === item.displayName.toLowerCase())
         );
         return (
-          '<div class="loc-suggestion-item ' + (isSelected ? 'already-selected' : '') + '" data-index="' + idx + '" onclick="selectLocationSuggestion(' + idx + ')" onmouseenter="highlightLocSuggestion(' + idx + ')">' +
+          '<div class="loc-suggestion-item ' + (isSelected ? 'already-selected' : '') + '" data-index="' + idx + '" onclick="selectLocationSuggestion(' + idx + ', &apos;' + mode + '&apos;)" onmouseenter="highlightLocSuggestion(' + idx + ', &apos;' + mode + '&apos;)">' +
             '<span class="loc-sugg-icon">📍</span>' +
             '<div class="loc-sugg-content">' +
-              '<div class="loc-sugg-title">' + escapeHtml(item.name) + (isSelected ? ' <span style="font-size:11px; color:var(--brand-tint-text); font-weight:700;">(Added)</span>' : '') + '</div>' +
+              '<div class="loc-sugg-title">' + escapeHtml(item.area || item.name) + (isSelected ? ' <span style="font-size:11px; color:var(--brand-tint-text); font-weight:700;">(Selected)</span>' : '') + '</div>' +
               '<div class="loc-sugg-subtitle">' + escapeHtml(item.displayName) + '</div>' +
             '</div>' +
           '</div>'
@@ -7991,52 +8329,98 @@ export function renderClientAppHtml(): string {
       }).join('');
 
       dropdown.style.display = 'block';
-      positionLocationDropdown();
+      positionLocationDropdown(mode);
     }
 
-    function selectLocationSuggestion(idx) {
+    function selectLocationSuggestion(idx, target) {
+      const mode = target ? (target === 'onboarding' ? 'onboarding' : 'profile') : activeLocSearchTarget;
       const item = currentLocSuggestions[idx];
       if (!item) return;
 
-      const alreadyExists = currentSelectedLocations.some(l => 
-        (l.placeId && l.placeId === item.placeId) || 
-        l.name.toLowerCase() === item.name.toLowerCase()
-      );
-
-      if (alreadyExists) {
-        showToast('Location already added to your preferences');
-      } else if (currentSelectedLocations.length >= 5) {
-        alert('You can select up to 5 preferred locations.');
-      } else {
-        currentSelectedLocations.push({ ...item });
-        renderSelectedLocationsChips();
+      setSingleSelectedLocation({ ...item, needsReselect: false }, mode);
+      if (mode === 'profile') {
+        if (currentUser && currentUser.profile) {
+          currentUser.profile.location = currentSelectedLocation;
+        }
+        updateHeaderUser(currentUser);
         triggerAutoSave('prof-sec-housing', 'immediate');
       }
 
-      closeLocSuggestions();
-      const input = document.getElementById('profLocSearchInput');
+      closeLocSuggestions(mode);
+      const { input } = getLocationTargetEls(mode);
       if (input) input.value = '';
     }
 
-    function closeLocSuggestions() {
-      const dropdown = document.getElementById('locSuggestionsDropdown');
-      if (dropdown) dropdown.style.display = 'none';
+    function closeLocSuggestions(target) {
+      const targets = target ? [target] : ['profile', 'onboarding'];
+      for (const mode of targets) {
+        const { dropdown } = getLocationTargetEls(mode);
+        if (dropdown) dropdown.style.display = 'none';
+      }
       currentLocSuggestions = [];
       activeLocSuggestionIndex = -1;
     }
 
-    function handleLocSearchKeydown(event) {
-      const dropdown = document.getElementById('locSuggestionsDropdown');
+    async function useCurrentLocationFor(target) {
+      const mode = target === 'onboarding' ? 'onboarding' : 'profile';
+      if (typeof navigator === 'undefined' || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+        showToast('Device geolocation is not available. Please search and pick an area.');
+        return;
+      }
+      const { spinner } = getLocationTargetEls(mode);
+      if (spinner) spinner.style.display = 'block';
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            const res = await fetch('/api/v1/locations/reverse?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng));
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.location) {
+                setSingleSelectedLocation({ ...data.location, needsReselect: false }, mode);
+                if (mode === 'profile') {
+                  if (currentUser && currentUser.profile) currentUser.profile.location = currentSelectedLocation;
+                  updateHeaderUser(currentUser);
+                  triggerAutoSave('prof-sec-housing', 'immediate');
+                }
+                showToast('Location set to ' + (data.location.displayName || data.location.area));
+              }
+            } else {
+              showToast('Could not resolve current location. Please search manually.');
+            }
+          } catch (e) {
+            showToast('Could not resolve current location. Please search manually.');
+          } finally {
+            if (spinner) spinner.style.display = 'none';
+          }
+        },
+        (err) => {
+          if (spinner) spinner.style.display = 'none';
+          if (err && err.code === 1) {
+            showToast('Location permission denied. Search and select an area manually.');
+          } else {
+            showToast('Unable to fetch GPS location. Search and select an area manually.');
+          }
+        },
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
+      );
+    }
+
+    function handleLocSearchKeydown(event, target) {
+      const mode = target === 'onboarding' ? 'onboarding' : 'profile';
+      const { dropdown, input } = getLocationTargetEls(mode);
       if (!dropdown || dropdown.style.display === 'none') {
         if (event.key === 'ArrowDown') {
-          handleLocSearchInput(document.getElementById('profLocSearchInput')?.value || '');
+          handleLocSearchInput(input?.value || '', mode);
         }
         return;
       }
 
       const items = dropdown.querySelectorAll('.loc-suggestion-item');
       if (!items.length) {
-        if (event.key === 'Escape') closeLocSuggestions();
+        if (event.key === 'Escape') closeLocSuggestions(mode);
         return;
       }
 
@@ -8051,17 +8435,18 @@ export function renderClientAppHtml(): string {
       } else if (event.key === 'Enter') {
         event.preventDefault();
         if (activeLocSuggestionIndex >= 0 && activeLocSuggestionIndex < items.length) {
-          selectLocationSuggestion(activeLocSuggestionIndex);
+          selectLocationSuggestion(activeLocSuggestionIndex, mode);
         }
       } else if (event.key === 'Escape') {
         event.preventDefault();
-        closeLocSuggestions();
+        closeLocSuggestions(mode);
       }
     }
 
-    function highlightLocSuggestion(idx) {
+    function highlightLocSuggestion(idx, target) {
       activeLocSuggestionIndex = idx;
-      const dropdown = document.getElementById('locSuggestionsDropdown');
+      const mode = target === 'onboarding' ? 'onboarding' : 'profile';
+      const { dropdown } = getLocationTargetEls(mode);
       if (dropdown) {
         const items = dropdown.querySelectorAll('.loc-suggestion-item');
         updateActiveSuggestion(items);
@@ -8079,9 +8464,9 @@ export function renderClientAppHtml(): string {
       });
     }
 
-    function positionLocationDropdown() {
-      const input = document.getElementById('profLocSearchInput');
-      const dropdown = document.getElementById('locSuggestionsDropdown');
+    function positionLocationDropdown(target) {
+      const mode = target === 'onboarding' ? 'onboarding' : activeLocSearchTarget;
+      const { input, dropdown } = getLocationTargetEls(mode);
       if (!input || !dropdown || dropdown.style.display === 'none') return;
 
       const rect = input.getBoundingClientRect();
@@ -8115,7 +8500,10 @@ export function renderClientAppHtml(): string {
     }
     document.addEventListener('click', (e) => {
       const searchWrap = document.getElementById('locSearchWrap');
-      if (searchWrap && !searchWrap.contains(e.target)) {
+      const regSearchWrap = document.getElementById('regLocSearchWrap');
+      const insideProfile = searchWrap && typeof searchWrap.contains === 'function' && searchWrap.contains(e.target);
+      const insideOnboarding = regSearchWrap && typeof regSearchWrap.contains === 'function' && regSearchWrap.contains(e.target);
+      if (!insideProfile && !insideOnboarding) {
         closeLocSuggestions();
       }
     });
@@ -8300,16 +8688,17 @@ export function renderClientAppHtml(): string {
             debounceMs: 800,
             getPayload: () => {
               const rawBudget = (document.getElementById('profHousingBudget')?.value || '').trim();
-              const suburbs = currentSelectedLocations.length > 0
-                ? currentSelectedLocations.map(l => l.suburbCode || l.name.toUpperCase().replace(/[^A-Z]/g, ''))
-                : ['KAZHAKKOOTTAM', 'KARIAVATTOM'];
+              const activeLoc = currentSelectedLocation;
+              const suburbs = activeLoc && activeLoc.suburbCode
+                ? [activeLoc.suburbCode]
+                : [];
               return {
                 modality: document.getElementById('profHousingModality')?.value,
                 preferredGender: document.getElementById('profHousingPrefGender')?.value,
                 moveInFlexibility: document.getElementById('profHousingFlexibility')?.value,
                 maxBudgetRaw: rawBudget,
-                preferredSuburbs: suburbs,
-                preferredLocations: currentSelectedLocations
+                ...(activeLoc ? { location: activeLoc } : {}),
+                preferredSuburbs: suburbs
               };
             },
             validate: (raw) => {
@@ -8317,8 +8706,8 @@ export function renderClientAppHtml(): string {
                 modality: raw.modality,
                 preferredGender: raw.preferredGender,
                 moveInFlexibility: raw.moveInFlexibility,
-                preferredSuburbs: raw.preferredSuburbs,
-                preferredLocations: raw.preferredLocations
+                ...(raw.location ? { location: raw.location } : {}),
+                preferredSuburbs: raw.preferredSuburbs
               };
               let errorMessage = '';
               if (raw.maxBudgetRaw !== '') {
@@ -8334,7 +8723,8 @@ export function renderClientAppHtml(): string {
             saveFn: async (valid, ctx) => {
               await executeProfilePut(valid, ctx);
               if (currentUser && currentUser.profile) {
-                currentUser.profile.preferredLocations = currentSelectedLocations;
+                currentUser.profile.location = currentSelectedLocation;
+                updateHeaderUser(currentUser);
               }
             },
             onSuccess: () => {
@@ -8732,7 +9122,7 @@ export function renderClientAppHtml(): string {
               'Complete Your Registration 🚀' +
             '</h2>' +
             '<p style="font-size: 13px; color: var(--text-muted); line-height: 1.45; margin-bottom: 14px;">' +
-              'Your phone is verified! Complete your core living preferences to unlock swiping right (LIKE), matching, and messaging in Trivandrum.' +
+              'Your phone is verified! Complete your core living preferences to unlock swiping right (LIKE), matching, and messaging.' +
             '</p>' +
             '<div style="display: flex; gap: 10px; flex-wrap: wrap;">' +
               '<button class="btn btn-primary" style="flex: 1 1 180px; padding: 13px; font-size: 14px; font-weight: 800; border-radius: 12px; justify-content: center;" onclick="startNewRegistration()">' +
@@ -8763,14 +9153,14 @@ export function renderClientAppHtml(): string {
         const nameAndAge = displayName + (userAge ? ', ' + userAge : '');
 
         let locationText = '';
-        if (currentSelectedLocations.length > 0) {
-          locationText = currentSelectedLocations.slice(0, 2).map(l => l.name).join(', ') + ', Trivandrum';
+        if (currentSelectedLocation && (currentSelectedLocation.displayName || currentSelectedLocation.area)) {
+          locationText = currentSelectedLocation.displayName;
+        } else if (prof.location && (prof.location.displayName || prof.location.area)) {
+          locationText = prof.location.displayName || [prof.location.area, prof.location.city].filter(Boolean).join(', ');
+        } else if (prof.preferredSuburbs && prof.preferredSuburbs.length > 0) {
+          locationText = formatSuburbLabel(prof.preferredSuburbs[0]);
         } else {
-          const userSubs = (prof.preferredSuburbs && prof.preferredSuburbs.length > 0)
-            ? prof.preferredSuburbs
-            : ['KAZHAKKOOTTAM'];
-          const formattedSubs = userSubs.slice(0, 2).map(s => s.charAt(0) + s.slice(1).toLowerCase()).join(', ');
-          locationText = formattedSubs.includes('Trivandrum') ? formattedSubs : (formattedSubs + ', Trivandrum');
+          locationText = 'Set Location';
         }
 
         const isVerified = Boolean(prof.verificationBadge && prof.verificationBadge !== 'UNVERIFIED');
@@ -8826,8 +9216,11 @@ export function renderClientAppHtml(): string {
           '<button class="quick-jump-pill" onclick="jumpToSection(&apos;prof-sec-trust&apos;)">⭐ Get verified</button>' +
         '</div>';
 
-      // 4. All Section Cards + Minimal Log out / Delete profile actions
+      // 4. Section Cards + Minimal Log out / Delete profile actions
       const sectionsHtml = 
+        // ROOM ENTRY CARD (HIGHLIGHTED ABOVE BASIC)
+        renderProfileRoomEntryCard() +
+
         // SECTION 1: BASICS
         '<div class="profile-card" id="prof-sec-basics">' +
           '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">' +
@@ -8916,25 +9309,22 @@ export function renderClientAppHtml(): string {
             '<input type="number" id="profHousingBudget" value="' + (prof.maxBudget || 9500) + '" step="500" min="2000" max="35000" oninput="triggerAutoSave(&apos;prof-sec-housing&apos;, &apos;debounced&apos;)" onblur="triggerAutoSave(&apos;prof-sec-housing&apos;, &apos;flush&apos;)" style="width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 13.5px; background: white;">' +
           '</div>' +
           '<div class="form-group" style="margin-bottom: 4px; position: relative;">' +
-            '<label style="font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">' +
-              '<span>Preferred Locations</span>' +
-              '<span id="locCountBadge" style="font-size: 11px; font-weight: 700; color: var(--text-muted);">' + currentSelectedLocations.length + ' / 5 selected</span>' +
+            '<label for="profLocSearchInput" style="font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 6px; display: block;">' +
+              '<span>Location</span>' +
             '</label>' +
             '<div class="loc-search-wrap" id="locSearchWrap">' +
               '<div style="position: relative; display: flex; align-items: center;">' +
                 '<span style="position: absolute; left: 11px; font-size: 13px; color: var(--text-muted); pointer-events: none;">🔍</span>' +
-                '<input type="text" id="profLocSearchInput" class="loc-search-input" placeholder="Search places, suburbs, landmarks (e.g. Kazhakkoottam, Technopark)..." autocomplete="off" oninput="handleLocSearchInput(this.value)" onkeydown="handleLocSearchKeydown(event)" onfocus="handleLocSearchFocus()">' +
+                '<input type="text" id="profLocSearchInput" class="loc-search-input" placeholder="Search area, neighbourhood or city (e.g. Koramangala, Kakkanad, Kazhakkoottam)..." autocomplete="off" oninput="handleLocSearchInput(this.value, &apos;profile&apos;)" onkeydown="handleLocSearchKeydown(event, &apos;profile&apos;)" onfocus="handleLocSearchFocus(&apos;profile&apos;)">' +
                 '<div id="locSearchSpinner" class="loc-spinner" style="display: none;"></div>' +
               '</div>' +
               '<div id="locSuggestionsDropdown" class="loc-suggestions-dropdown" style="display: none;" role="listbox"></div>' +
             '</div>' +
+            '<button type="button" class="loc-gps-btn" onclick="useCurrentLocationFor(&apos;profile&apos;)">📍 Use current location</button>' +
             '<div id="profSelectedLocationsChips" class="selected-loc-chips-wrap"></div>' +
           '</div>' +
           renderInlineErrorDiv('prof-sec-housing') +
         '</div>' +
-
-        // ROOM ENTRY CARD (OPENS DEDICATED ROOM PAGE)
-        renderProfileRoomEntryCard() +
 
         // SECTION 4: LIFESTYLE & HABITS
         '<div class="profile-card" id="prof-sec-lifestyle">' +
@@ -9006,7 +9396,7 @@ export function renderClientAppHtml(): string {
               ) +
             '</div>' +
             '<p style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">' +
-              'Verified members receive the Blue Trust Badge on discovery cards, generating 3x more roommate inquiries in Trivandrum.' +
+              'Verified members receive the Blue Trust Badge on discovery cards, generating 3x more roommate inquiries.' +
             '</p>' +
           '</div>' +
           '<div class="form-group" style="margin-bottom: 10px;">' +
@@ -9043,43 +9433,45 @@ export function renderClientAppHtml(): string {
       applyInterestMissingFieldHighlights();
     }
 
-    function renderProfileRoomEntryCard() {
-      const hasRoom = Boolean(currentRoom);
-      const roomComp = calculateRoomCompletion(currentRoom);
+    function renderProfileRoomEntryCard(roomArg) {
+      const roomData = arguments.length > 0 ? roomArg : currentRoom;
+      const hasRoom = Boolean(roomData);
+      const roomComp = calculateRoomCompletion(roomData);
       const summaryParts = [];
-      if (currentRoom) {
-        if (currentRoom.configuration) summaryParts.push(getConfigurationDisplayLabel(currentRoom.configuration));
-        if (currentRoom.propertyType) summaryParts.push(getPropertyTypeDisplayLabel(currentRoom.propertyType));
-        if (currentRoom.locationLocality || currentRoom.locationCity) {
-          summaryParts.push([currentRoom.locationLocality, currentRoom.locationCity].filter(Boolean).join(', '));
+      if (roomData) {
+        if (roomData.configuration) summaryParts.push(getConfigurationDisplayLabel(roomData.configuration));
+        if (roomData.propertyType) summaryParts.push(getPropertyTypeDisplayLabel(roomData.propertyType));
+        if (roomData.locationLocality || roomData.locationCity) {
+          summaryParts.push([roomData.locationLocality, roomData.locationCity].filter(Boolean).join(', '));
         }
-        if (currentRoom.monthlyRent > 0) summaryParts.push('₹' + currentRoom.monthlyRent + '/mo');
-        const photoCount = Array.isArray(currentRoom.photos) ? currentRoom.photos.length : 0;
+        if (roomData.monthlyRent > 0) summaryParts.push('₹' + roomData.monthlyRent + '/mo');
+        const photoCount = Array.isArray(roomData.photos) ? roomData.photos.length : 0;
         if (photoCount > 0) summaryParts.push(photoCount + ' photo' + (photoCount === 1 ? '' : 's'));
       }
       const summaryText = summaryParts.length > 0
         ? summaryParts.join(' • ')
         : 'Add property specs, photos, furnishing, and parking';
-      const actionLabel = hasRoom ? 'Edit room' : 'Add room';
       const ringSection = {
         id: 'prof-sec-room-entry',
-        name: 'Room details',
+        name: 'Rooms',
         percentage: roomComp.percentage,
         status: {
           tooltip: hasRoom ? (roomComp.completedFields + ' of ' + roomComp.totalFields + ' completed') : 'Not started'
         }
       };
 
-      return '<div class="profile-card interests-card-clickable" id="prof-sec-room-entry" role="button" tabindex="0" onclick="navigateTab(&apos;room&apos;)" onkeydown="if(event.key===&apos;Enter&apos;||event.key===&apos; &apos;){event.preventDefault();navigateTab(&apos;room&apos;);}" aria-label="' + actionLabel + '">' +
+      return '<div class="profile-card" id="prof-sec-room-entry">' +
         '<div class="interests-card-heading-row">' +
           '<div style="font-size: 16px; font-weight: 800; color: var(--text); display: flex; align-items: center; gap: 8px;">' +
-            '<span>🏠</span> <span>Room details</span>' +
+            '<span>🏠</span> <span>Rooms</span>' +
           '</div>' +
-          '<div style="display: flex; align-items: center; gap: 10px;">' +
+          '<div style="display: flex; align-items: center; gap: 6px;">' +
             '<span id="ring-slot-prof-sec-room-entry">' + renderSectionProgressRing(ringSection) + '</span>' +
-            '<span id="profileRoomArrowBtn" class="interests-card-chevron" aria-hidden="true">' +
-              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>' +
-            '</span>' +
+            '<button type="button" id="profileRoomArrowBtn" class="interests-card-action-btn" onclick="navigateTab(&apos;room&apos;)" aria-label="Open Rooms details">' +
+              '<span class="interests-card-chevron" aria-hidden="true">' +
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>' +
+              '</span>' +
+            '</button>' +
           '</div>' +
         '</div>' +
         '<p class="interests-card-subtitle" style="margin-bottom: 0;">' + escapeHtml(summaryText) + '</p>' +
@@ -10153,12 +10545,25 @@ export function renderClientAppHtml(): string {
         return;
       }
 
-      const savedToken = localStorage.getItem('buddy_token');
+      let savedToken = null;
+      let savedPhone = null;
+      try {
+        savedToken = localStorage.getItem('buddy_token');
+        savedPhone = localStorage.getItem('buddy_phone');
+      } catch (e) {}
+      if (!savedToken && savedPhone) {
+        await tryRefreshAccessToken();
+        savedToken = currentToken;
+      }
       if (savedToken) {
         currentToken = savedToken;
         try {
           await loadUserProfile();
-          if (currentUser) {
+          if (!currentUser && currentToken) {
+            await new Promise((r) => setTimeout(r, 400));
+            await loadUserProfile();
+          }
+          if (currentUser && currentToken) {
             connectChatSocket();
             await loadFeed();
             await loadMatches();
@@ -10171,9 +10576,10 @@ export function renderClientAppHtml(): string {
       }
 
       // Guest: Browse Discover Feed without gating; Preferences redirects to Profile
-      currentToken = null;
-      currentUser = null;
-      updateHeaderUser(null);
+      if (!currentToken) {
+        currentUser = null;
+        updateHeaderUser(null);
+      }
       await loadFeed();
       if (initialView === 'preferences' || initialView === 'room') {
         showToast(initialView === 'room' ? 'Sign in on your Profile to add room details' : 'Sign in on your Profile to manage match preferences');
@@ -10236,12 +10642,12 @@ export function renderClientAppHtml(): string {
           if (prof.maxBudget && document.getElementById('regMaxBudget')) {
             document.getElementById('regMaxBudget').value = prof.maxBudget;
           }
-          if (prof.preferredSuburbs && prof.preferredSuburbs.length > 0) {
-            document.getElementById('regSuburbs').value = prof.preferredSuburbs.join(', ');
-            document.querySelectorAll('#suburbPillsWrap .suburb-pill').forEach(pill => {
-              const subCode = pill.getAttribute('data-suburb');
-              pill.classList.toggle('selected', prof.preferredSuburbs.includes(subCode));
-            });
+          if (prof.location && typeof prof.location === 'object') {
+            setSingleSelectedLocation(prof.location, 'onboarding');
+          } else if (prof.preferredSuburbs && prof.preferredSuburbs.length > 0) {
+            const firstCode = prof.preferredSuburbs[0];
+            const found = LOCAL_MAP_LOCATIONS.find(l => l.suburbCode === String(firstCode).toUpperCase());
+            if (found) setSingleSelectedLocation(found, 'onboarding');
           }
         }
       } catch (e) {}
@@ -10515,8 +10921,11 @@ export function renderClientAppHtml(): string {
       const birthDate = (document.getElementById('regBirthDate') && document.getElementById('regBirthDate').value) || '1998-05-15';
       const occupation = (document.getElementById('regOccupation') && document.getElementById('regOccupation').value.trim()) || 'Software Professional';
       const bio = (document.getElementById('regBio') && document.getElementById('regBio').value.trim()) || '';
-      const rawSuburbs = (document.getElementById('regSuburbs') && document.getElementById('regSuburbs').value) || 'KAZHAKKOOTTAM';
-      const suburbs = rawSuburbs.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+      const rawSuburbs = (document.getElementById('regSuburbs') && document.getElementById('regSuburbs').value) || '';
+      const suburbsFromHidden = rawSuburbs.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+      const chosenOnboardingLoc = onboardingSelectedLocation || (suburbsFromHidden.length > 0
+        ? (LOCAL_MAP_LOCATIONS.find(l => l.suburbCode === suburbsFromHidden[0]) || { displayName: suburbsFromHidden[0], area: suburbsFromHidden[0], city: '' })
+        : null);
       const maxBudget = parseInt(document.getElementById('regMaxBudget').value, 10) || 9500;
 
       const sleep = document.getElementById('regSleep').value;
@@ -10528,27 +10937,46 @@ export function renderClientAppHtml(): string {
 
       // 1. Save Full Profile to Backend with isOnboardingCompleted: true
       try {
+        const profBody = {
+          displayName: name,
+          gender: gender,
+          preferredGender: prefGender,
+          birthDate: birthDate,
+          occupation: occupation,
+          collegeOrCompany: occupation,
+          bio: bio,
+          modality: selectedModality,
+          minBudget: 3000,
+          maxBudget: maxBudget,
+          moveInFlexibility: 'WITHIN_1_MONTH',
+          isOnboardingCompleted: true
+        };
+        if (chosenOnboardingLoc) {
+          profBody.location = chosenOnboardingLoc;
+          if (chosenOnboardingLoc.suburbCode) {
+            profBody.preferredSuburbs = [chosenOnboardingLoc.suburbCode];
+          }
+        } else if (suburbsFromHidden.length > 0) {
+          profBody.preferredSuburbs = suburbsFromHidden;
+        } else {
+          profBody.location = {
+            displayName: 'Kazhakkoottam, Thiruvananthapuram',
+            area: 'Kazhakkoottam',
+            city: 'Thiruvananthapuram',
+            latitude: 8.5686,
+            longitude: 76.8731,
+            provider: 'curated',
+            providerPlaceId: 'curated-tvm-kazhakkoottam'
+          };
+        }
+
         const profRes = await fetch('/api/v1/profiles/me', {
           method: 'PUT',
           headers: {
             'Authorization': 'Bearer ' + currentToken,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            displayName: name,
-            gender: gender,
-            preferredGender: prefGender,
-            birthDate: birthDate,
-            occupation: occupation,
-            collegeOrCompany: occupation,
-            bio: bio,
-            modality: selectedModality,
-            minBudget: 3000,
-            maxBudget: maxBudget,
-            moveInFlexibility: 'WITHIN_1_MONTH',
-            preferredSuburbs: suburbs.length > 0 ? suburbs : ['KAZHAKKOOTTAM', 'KARIAVATTOM'],
-            isOnboardingCompleted: true
-          })
+          body: JSON.stringify(profBody)
         });
         if (!profRes.ok) {
           const errData = await profRes.json();
@@ -10665,18 +11093,135 @@ export function renderClientAppHtml(): string {
     }
 
     // -------------------------------------------------------------
-    // DISCOVERY FEED & SWIPING
+    // DISCOVERY FEED, DISTANCE FILTER & SWIPING
     // -------------------------------------------------------------
+    var activeDistanceFilterKm = (function readSavedSessionDistance() {
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          const raw = sessionStorage.getItem('buddy_distance_filter');
+          if (raw && raw !== 'all' && raw !== '100+') {
+            const n = Number(raw);
+            if (Number.isFinite(n) && n >= 10 && n <= 100) return Math.round(n);
+          }
+        }
+      } catch (e) {}
+      return null; // null = 100+ km (All)
+    })();
+
+    function updateDistanceFilterUi(kmOrNull) {
+      const slider = document.getElementById('prefDistanceSlider');
+      const chip = document.getElementById('prefDistanceChip');
+      const val = (typeof kmOrNull === 'number' && kmOrNull >= 10 && kmOrNull <= 100) ? Math.round(kmOrNull) : null;
+      if (slider) slider.value = val !== null ? String(val) : '110';
+      if (chip) {
+        if (val !== null) {
+          chip.className = 'discover-distance-chip is-active';
+          chip.innerHTML = 'Within ' + val + ' km <span aria-hidden="true">×</span>';
+          chip.setAttribute('role', 'button');
+          chip.setAttribute('tabindex', '0');
+          chip.setAttribute('aria-label', 'Reset distance filter from Within ' + val + ' km to 100+ km');
+          chip.onclick = () => resetDistanceFilter();
+          chip.onkeydown = (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); resetDistanceFilter(); } };
+        } else {
+          chip.className = 'discover-distance-chip';
+          chip.textContent = '100+ km (All)';
+          chip.removeAttribute('role');
+          chip.removeAttribute('tabindex');
+          chip.removeAttribute('aria-label');
+          chip.onclick = null;
+          chip.onkeydown = null;
+        }
+      }
+    }
+
+    function previewDistanceFilter(rawVal) {
+      const n = Number(rawVal);
+      const km = (Number.isFinite(n) && n >= 10 && n <= 100) ? Math.round(n) : null;
+      updateDistanceFilterUi(km);
+    }
+
+    async function applyDistanceFilter(rawVal) {
+      const n = Number(rawVal);
+      const km = (Number.isFinite(n) && n >= 10 && n <= 100) ? Math.round(n) : null;
+      if (activeTabName === 'preferences') {
+        if (!draftPreferences) draftPreferences = clonePreferences(currentPreferences);
+        draftPreferences.maxDistanceKm = km;
+        updatePreferencesDirtyUi();
+        updateDistanceFilterUi(km);
+        return;
+      }
+
+      activeDistanceFilterKm = km;
+      updateDistanceFilterUi(km);
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('buddy_distance_filter', km !== null ? String(km) : 'all');
+        }
+      } catch (e) {}
+
+      if (currentToken) {
+        try {
+          await fetch('/api/v1/preferences/me', {
+            method: 'PUT',
+            headers: {
+              'Authorization': 'Bearer ' + currentToken,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ maxDistanceKm: activeDistanceFilterKm })
+          });
+        } catch (e) {}
+      }
+      await loadFeed();
+    }
+
+    function resetDistanceFilter() {
+      return applyDistanceFilter(110);
+    }
+
+    function renderLocationPromptBanner(elId, hasLocation, needsReselect) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (!currentToken || (hasLocation && !needsReselect)) {
+        el.style.display = 'none';
+        el.innerHTML = '';
+        return;
+      }
+      const msg = needsReselect
+        ? 'Your previous area could not be resolved. Please re-select your Location for distance matching.'
+        : 'Set your Location to see nearby flatmates ordered by distance.';
+      el.innerHTML =
+        '<span>📍 ' + escapeHtml(msg) + '</span>' +
+        '<button type="button" class="discover-loc-banner-btn" onclick="navigateToProfileSection(&apos;prof-sec-housing&apos;)">Set Location</button>';
+      el.style.display = 'flex';
+    }
+
     async function loadFeed() {
       try {
         const headers = {};
         if (currentToken) {
           headers['Authorization'] = 'Bearer ' + currentToken;
         }
-        const res = await fetch('/api/v1/discovery/feed', { headers });
+        let hasSessionDistance = false;
+        try {
+          hasSessionDistance = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('buddy_distance_filter') !== null;
+        } catch (e) {}
+        const feedUrl = hasSessionDistance
+          ? ('/api/v1/discovery/feed?maxDistanceKm=' + encodeURIComponent(activeDistanceFilterKm !== null ? String(activeDistanceFilterKm) : 'all'))
+          : '/api/v1/discovery/feed';
+        const res = await fetch(feedUrl, { headers });
         const data = await res.json();
         candidates = data.cards || [];
         currentCardIndex = 0;
+        if (typeof data.activeMaxDistanceKm === 'number' || data.activeMaxDistanceKm === null) {
+          activeDistanceFilterKm = data.activeMaxDistanceKm ?? null;
+          if (currentPreferences) currentPreferences.maxDistanceKm = activeDistanceFilterKm;
+        }
+        updateDistanceFilterUi(activeDistanceFilterKm);
+        renderLocationPromptBanner(
+          'discoverLocationBanner',
+          data.viewerHasLocation !== false,
+          Boolean(data.viewerNeedsLocationReselect)
+        );
         renderDeck();
       } catch (e) {
         // Fallback
@@ -10688,10 +11233,18 @@ export function renderClientAppHtml(): string {
       stack.innerHTML = '';
 
       if (candidates.length === 0) {
-        stack.innerHTML = 
+        const emptyHeading = activeDistanceFilterKm !== null
+          ? ('No profiles within ' + activeDistanceFilterKm + ' km')
+          : 'No profiles yet';
+        const emptyAction = activeDistanceFilterKm !== null
+          ? '<p style="font-size: 13px; color: var(--text-muted); max-width: 300px; line-height: 1.5;">Try widening your radius or switching to 100+ km to view all cities.</p>' +
+            '<button type="button" class="btn btn-primary" onclick="resetDistanceFilter()" style="border-radius: 20px;">Show 100+ km (All)</button>'
+          : '';
+        stack.innerHTML =
           '<div style="width: 100%; height: 100%; min-height: 360px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--card-radius); padding: 32px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; box-shadow: var(--card-shadow);">' +
             '<div style="font-size: 44px;">👤</div>' +
-            '<h3 style="font-size: 19px; font-weight: 800; color: var(--text);">No profiles yet</h3>' +
+            '<h3 style="font-size: 19px; font-weight: 800; color: var(--text);">' + escapeHtml(emptyHeading) + '</h3>' +
+            emptyAction +
           '</div>';
         return;
       }
@@ -10702,7 +11255,7 @@ export function renderClientAppHtml(): string {
             '<div style="font-size: 52px;">🌟</div>' +
             '<h3 style="font-size: 20px; font-weight: 800;">All Candidates Explored!</h3>' +
             '<p style="font-size: 13px; color: var(--text-muted); max-width: 320px; line-height: 1.5;">' +
-              'You have reviewed all available profiles matching your filters in Trivandrum. Try rewinding your last swipe or switching personas above!' +
+              'You have reviewed all available profiles matching your filters. Try rewinding your last swipe or widening your distance!' +
             '</p>' +
             '<div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">' +
               '<button class="btn btn-primary" onclick="handleRewind()" style="border-radius: 20px;">↺ Rewind Last Swipe</button>' +
@@ -11034,11 +11587,18 @@ export function renderClientAppHtml(): string {
 
     function getCandidateLocationList(cand) {
       if (!cand) return [];
+      if (cand.location && typeof cand.location === 'object') {
+        const label = cand.location.displayName || [cand.location.area, cand.location.city].filter(Boolean).join(', ');
+        if (label) return [label];
+      }
       if (Array.isArray(cand.preferredLocations) && cand.preferredLocations.length > 0) {
-        return cand.preferredLocations.map(loc => (loc && (loc.name || loc.suburbCode)) ? (loc.name || formatSuburbLabel(loc.suburbCode)) : '').filter(Boolean);
+        const first = cand.preferredLocations[0];
+        const label = first && (first.displayName || first.name || (first.suburbCode ? formatSuburbLabel(first.suburbCode) : ''));
+        if (label) return [label];
       }
       if (Array.isArray(cand.preferredSuburbs) && cand.preferredSuburbs.length > 0) {
-        return cand.preferredSuburbs.map(formatSuburbLabel).filter(Boolean);
+        const first = formatSuburbLabel(cand.preferredSuburbs[0]);
+        if (first) return [first];
       }
       return [];
     }
@@ -11400,8 +11960,8 @@ export function renderClientAppHtml(): string {
       if (bioText || workEduRowsHtml || aboutBadgesHtml) {
         const aboutBody =
           (bioText ? '<p class="match-bio-text">' + escapeHtml(bioText) + '</p>' : '') +
-          (workEduRowsHtml ? '<div class="plain-kv-list">' + workEduRowsHtml + '</div>' : '') +
-          (aboutBadgesHtml ? '<div class="param-badges-wrap">' + aboutBadgesHtml + '</div>' : '');
+          (aboutBadgesHtml ? '<div class="param-badges-wrap">' + aboutBadgesHtml + '</div>' : '') +
+          (workEduRowsHtml ? '<div class="plain-kv-list">' + workEduRowsHtml + '</div>' : '');
         sections.push(renderInfoCardHtml({ title: 'About', bodyHtml: aboutBody }));
       }
 
@@ -11963,6 +12523,11 @@ export function renderClientAppHtml(): string {
         const matchData = matchRes.ok ? await matchRes.json() : { matches: [] };
         allLoadedConversations = Array.isArray(convData.conversations) ? convData.conversations : [];
         allLoadedMatches = Array.isArray(matchData.matches) ? matchData.matches : [];
+        renderLocationPromptBanner(
+          'matchesLocationBanner',
+          matchData.viewerHasLocation !== false,
+          Boolean(matchData.viewerNeedsLocationReselect)
+        );
         updateUnreadBadges();
         renderFilteredMatches();
       } catch (e) {
@@ -11980,7 +12545,35 @@ export function renderClientAppHtml(): string {
     let currentRenderedMatches = [];
 
     function renderFilteredMatches() {
-      currentRenderedMatches = allLoadedConversations.slice();
+      const matchIndexByPartner = new Map();
+      const matchMetaByPartner = new Map();
+      allLoadedMatches.forEach((m, i) => {
+        if (m && m.matchedUserId) {
+          matchIndexByPartner.set(m.matchedUserId, i);
+          matchMetaByPartner.set(m.matchedUserId, m);
+        }
+      });
+
+      currentRenderedMatches = allLoadedConversations
+        .map((c) => {
+          const partnerId = (c.participant && c.participant.id) || c.matchedUserId;
+          const m = matchMetaByPartner.get(partnerId);
+          return m
+            ? {
+                ...c,
+                ...(typeof m.distanceKm === 'number' ? { distanceKm: m.distanceKm } : {}),
+                ...(m.location ? { location: m.location } : {})
+              }
+            : c;
+        })
+        .sort((a, b) => {
+          const aId = (a.participant && a.participant.id) || a.matchedUserId;
+          const bId = (b.participant && b.participant.id) || b.matchedUserId;
+          const aIdx = matchIndexByPartner.has(aId) ? matchIndexByPartner.get(aId) : 999999;
+          const bIdx = matchIndexByPartner.has(bId) ? matchIndexByPartner.get(bId) : 999999;
+          return aIdx - bIdx;
+        });
+
       renderDesktopMatches(currentRenderedMatches);
       renderMobileMatches(currentRenderedMatches);
     }
@@ -12014,6 +12607,12 @@ export function renderClientAppHtml(): string {
       const ts = formatChatTimestamp((lastMsg && lastMsg.createdAt) || conv.lastMessageAt || conv.matchedAt);
       const unread = Number(conv.unreadCount) || 0;
 
+      const distText = (typeof conv.distanceKm === 'number' && Number.isFinite(conv.distanceKm))
+        ? (conv.distanceKm + ' km away')
+        : '';
+      const areaText = (conv.location && (conv.location.area || conv.location.displayName)) || '';
+      const locDistLine = [areaText, distText].filter(Boolean).join(' · ');
+
       return '<div class="chat-conv-row" data-conv-id="' + escapeHtml(conv.id || '') + '" data-user-id="' + escapeHtml(p.id || '') + '" onclick="openChatByIndex(' + idx + ')">' +
         '<button type="button" class="chat-conv-avatar-btn" onclick="event.stopPropagation(); openPhotoViewer(&apos;' + escapeHtml(avatar) + '&apos;, &apos;' + escapeHtml(name) + '&apos;)" aria-label="View ' + escapeHtml(name) + ' photo">' +
           '<img src="' + escapeHtml(avatar) + '" class="chat-conv-avatar" alt="' + escapeHtml(name) + '">' +
@@ -12028,6 +12627,7 @@ export function renderClientAppHtml(): string {
             '<span class="chat-conv-snippet' + (unread > 0 ? ' unread' : '') + '">' + escapeHtml(snippet) + '</span>' +
             (unread > 0 ? '<span class="chat-unread-badge" aria-label="' + unread + ' unread messages">' + unread + '</span>' : '') +
           '</div>' +
+          (locDistLine ? '<div class="chat-conv-dist">📍 ' + escapeHtml(locDistLine) + '</div>' : '') +
         '</div>' +
       '</div>';
     }
@@ -12042,7 +12642,7 @@ export function renderClientAppHtml(): string {
             '<div style="font-size: 38px;">🔒</div>' +
             '<h3 style="font-size: 18px; font-weight: 800;">Sign In to View Chats</h3>' +
             '<p style="font-size: 13.5px; color: var(--text-muted); max-width: 340px; line-height: 1.5;">' +
-              'Sign in to chat with your flatmate matches in Trivandrum.' +
+              'Sign in to chat with your flatmate matches nearby.' +
             '</p>' +
             '<button class="btn btn-primary" onclick="navigateTab(&apos;profile&apos;)" style="border-radius: 12px;">Sign In →</button>' +
           '</div>';

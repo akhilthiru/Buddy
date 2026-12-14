@@ -100,12 +100,18 @@ export function calculateProfileCompletion(user: any, lifestyle: any): ProfileCo
   const hasBio = hasText(p.bio);
   const aboutCount = [hasOcc, hasComp, hasBio].filter(Boolean).length;
 
-  // Subsection 3: Housing & Living Criteria (5 fields: Modality, Preferred Gender, Flexibility, Max Rent, Preferred Locations)
+  // Subsection 3: Housing & Living Criteria (5 fields: Modality, Preferred Gender, Flexibility, Max Rent, Location)
   const hasMod = hasText(p.modality);
   const hasPrefGen = hasText(p.preferredGender);
   const hasFlex = hasText(p.moveInFlexibility);
   const hasBudget = hasPositiveNumber(p.maxBudget);
-  const hasLocations = hasList(p.preferredLocations) || hasList(p.preferredSuburbs);
+  const hasSingleLocation = Boolean(
+    p.location &&
+    typeof p.location === 'object' &&
+    !(p.location as any).needsReselect &&
+    (hasText((p.location as any).displayName) || hasText((p.location as any).area))
+  );
+  const hasLocations = hasSingleLocation || hasList(p.preferredLocations) || hasList(p.preferredSuburbs);
   const housingCount = [hasMod, hasPrefGen, hasFlex, hasBudget, hasLocations].filter(Boolean).length;
 
   // Subsection 4: Lifestyle & Daily Habits (5 fields: Sleep, Cleanliness, Food, Smoking, Alcohol)
