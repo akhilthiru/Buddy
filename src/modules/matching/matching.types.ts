@@ -139,8 +139,12 @@ export interface UserPreferences {
   userId: string;
   preferredGender?: PreferredGenderType;
   preferredSuburbs?: TrivandrumSuburb[];
+  maxDistanceKm?: number | null;
   maxBudget?: number;
   minBudget?: number;
+  maxAgeGap?: number | null;
+  verifiedOnly?: boolean;
+  preferredInterests?: string[];
   modalities?: DiscoveryModality[];
   smokingHabits?: SmokingHabit[];
   dietaryTypes?: DietType[];

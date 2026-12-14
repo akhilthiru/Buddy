@@ -44,6 +44,8 @@ export interface MatchItem {
   preferredGender?: string;
   moveInFlexibility?: string;
   verificationBadge?: string;
+  location?: { displayName: string; area: string; city: string };
+  distanceKm?: number;
   preferredSuburbs?: string[];
   minBudget?: number;
   maxBudget?: number;

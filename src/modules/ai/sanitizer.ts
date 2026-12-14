@@ -83,6 +83,23 @@ export const SUBURB_ZONE_MAP: Record<string, string> = {
   vanchiyoor: 'South Central Hub',
   petta: 'South Central Hub',
   pettah: 'South Central Hub',
+
+  // Pan-India Launch Cities (Kochi, Kozhikode, Bengaluru, Chennai)
+  kakkanad: 'Kochi Tech Corridor',
+  infopark: 'Kochi Tech Corridor',
+  edappally: 'Kochi Central Zone',
+  kaloor: 'Kochi Central Zone',
+  vyttila: 'Kochi South Zone',
+  cyberpark: 'Kozhikode IT Corridor',
+  koramangala: 'Bengaluru South-East',
+  indiranagar: 'Bengaluru East',
+  hsr: 'Bengaluru South-East',
+  whitefield: 'Bengaluru East Corridor',
+  bellandur: 'Bengaluru ORR Corridor',
+  sholinganallur: 'Chennai OMR Corridor',
+  velachery: 'Chennai South Zone',
+  adyar: 'Chennai Coastal Zone',
+  annanagar: 'Chennai West Zone',
 };
 
 /**

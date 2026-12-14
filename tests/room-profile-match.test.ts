@@ -1005,8 +1005,27 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
     sandbox.navigateTab('profile');
 
     const profileHtml = makeEl('profileContainer').innerHTML;
-    assert.ok(profileHtml.includes('id="profileRoomArrowBtn"'), 'Profile Room entry must render arrow icon');
-    assert.equal(profileHtml.includes('id="profileAddRoomBtn"'), false, 'Old Add room text button must be replaced');
+    assert.ok(profileHtml.includes('id="profileRoomArrowBtn"'), 'Profile Rooms card must render arrow button');
+    assert.equal(profileHtml.includes('id="profileAddRoomBtn"'), false, 'Old Add room text button must be removed');
+    const roomIdx = profileHtml.indexOf('id="prof-sec-room-entry"');
+    const basicsIdx = profileHtml.indexOf('id="prof-sec-basics"');
+    assert.ok(roomIdx !== -1 && basicsIdx !== -1 && roomIdx < basicsIdx, 'Rooms card must render above Basic card');
+    assert.equal(profileHtml.includes('profile-room-cta-card'), false, 'Rooms card must match existing profile-card look');
+    assert.ok(profileHtml.includes('<span>Rooms</span>'), 'Rooms card must show Rooms heading');
+    assert.equal(profileHtml.includes('>Add room<'), false, 'Rooms card must not render an Add room button');
+    assert.equal(profileHtml.includes('>Edit room<'), false, 'Rooms card must not render an Edit room button');
+    assert.ok(
+      profileHtml.includes('id="profileRoomArrowBtn"') && profileHtml.includes("onclick=\"navigateTab(&apos;room&apos;)\""),
+      'Navigation to room happens only through arrow button'
+    );
+    assert.equal(
+      profileHtml.includes('<div class="profile-card" id="prof-sec-room-entry">'),
+      true,
+      'Outer Rooms card div must match existing cards and not be clickable itself'
+    );
+
+    const emptyRoomCard = sandbox.renderProfileRoomEntryCard(null);
+    assert.ok(emptyRoomCard.includes('<span>Rooms</span>') && !emptyRoomCard.includes('>Add room<'));
 
     // Attempt to select "I have a room" (MODALITY_1) when room is not live -> blocked & not saved
     await sandbox.pickSingleSelectionOption('profModality', 'MODALITY_1');

@@ -4,6 +4,7 @@ import { DatabaseMigrator } from './migrator.ts';
 import { seedDevelopmentData } from './seeds.ts';
 import type { InMemoryDb, DbUser, DbUserProfile, DbRoomListing } from './in-memory-db.ts';
 import type { LifestyleProfile, UserPreferences } from '../modules/matching/matching.types.ts';
+import { LocationService } from '../modules/locations/location.service.ts';
 
 function toDateStr(val: Date | string | null | undefined): string {
   if (!val) return '';
@@ -171,6 +172,23 @@ class PostgresStore {
     }
 
     for (const r of profilesRes.rows) {
+      const migratedLocation = r.location_display_name
+        ? {
+            displayName: r.location_display_name,
+            area: r.location_area || r.location_display_name,
+            city: r.location_city || '',
+            latitude: typeof r.location_lat === 'number' ? r.location_lat : null,
+            longitude: typeof r.location_lng === 'number' ? r.location_lng : null,
+            provider: r.location_provider || 'postgres',
+            providerPlaceId: r.location_place_id || '',
+            needsReselect: Boolean(r.location_needs_reselect),
+          }
+        : LocationService.normalizeProfileLocation(
+            undefined,
+            Array.isArray(r.preferred_locations) ? r.preferred_locations : undefined,
+            suburbsByUser.get(r.user_id) || []
+          );
+
       const profile: DbUserProfile = {
         id: r.id,
         userId: r.user_id,
@@ -189,6 +207,7 @@ class PostgresStore {
         avatarUrl: r.avatar_url ?? undefined,
         isOnboardingCompleted: Boolean(r.is_onboarding_completed),
         registrationWizardDismissed: Boolean(r.registration_wizard_dismissed),
+        location: migratedLocation,
         preferredSuburbs: (suburbsByUser.get(r.user_id) || []) as any,
         interests: Array.isArray(r.interests) ? r.interests : [],
         photos: photosByUser.get(r.user_id) || [],
@@ -262,10 +281,11 @@ class PostgresStore {
       const pref: UserPreferences = {
         userId: r.user_id,
         ...(r.preferred_gender ? { preferredGender: r.preferred_gender } : {}),
-        ...(r.preferred_modalities ? { preferredModalities: r.preferred_modalities } : {}),
+        ...(r.preferred_modalities ? { modalities: r.preferred_modalities } : {}),
         ...(r.min_budget !== null ? { minBudget: r.min_budget } : {}),
         ...(r.max_budget !== null ? { maxBudget: r.max_budget } : {}),
         ...(r.preferred_suburbs ? { preferredSuburbs: r.preferred_suburbs } : {}),
+        ...(r.max_distance_km !== undefined && r.max_distance_km !== null ? { maxDistanceKm: r.max_distance_km } : {}),
         ...(r.sleep_patterns ? { sleepPatterns: r.sleep_patterns } : {}),
         ...(r.cleanliness_levels ? { cleanlinessLevels: r.cleanliness_levels } : {}),
         ...(r.dietary_types ? { dietaryTypes: r.dietary_types } : {}),
@@ -514,13 +534,17 @@ class PostgresStore {
     const activeProfileIds: string[] = [];
     for (const p of db.userProfiles.values()) {
       activeProfileIds.push(p.id);
+      const loc = p.location;
       await client.query(
         `INSERT INTO user_profiles (
            id, user_id, display_name, gender, birth_date, occupation, college_or_company,
            bio, modality, preferred_gender, min_budget, max_budget, move_in_flexibility,
            verification_badge, avatar_url, is_onboarding_completed, registration_wizard_dismissed,
-           interests, preferred_locations, created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+           interests, preferred_locations,
+           location_display_name, location_area, location_city, location_lat, location_lng,
+           location_provider, location_place_id, location_needs_reselect,
+           created_at, updated_at
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)
          ON CONFLICT (user_id) DO UPDATE SET
            display_name = EXCLUDED.display_name,
            gender = EXCLUDED.gender,
@@ -539,6 +563,14 @@ class PostgresStore {
            registration_wizard_dismissed = EXCLUDED.registration_wizard_dismissed,
            interests = EXCLUDED.interests,
            preferred_locations = EXCLUDED.preferred_locations,
+           location_display_name = EXCLUDED.location_display_name,
+           location_area = EXCLUDED.location_area,
+           location_city = EXCLUDED.location_city,
+           location_lat = EXCLUDED.location_lat,
+           location_lng = EXCLUDED.location_lng,
+           location_provider = EXCLUDED.location_provider,
+           location_place_id = EXCLUDED.location_place_id,
+           location_needs_reselect = EXCLUDED.location_needs_reselect,
            updated_at = EXCLUDED.updated_at`,
         [
           p.id,
@@ -559,7 +591,15 @@ class PostgresStore {
           Boolean(p.isOnboardingCompleted),
           Boolean(p.registrationWizardDismissed),
           Array.isArray(p.interests) ? p.interests : [],
-          JSON.stringify((p as any).preferredLocations || []),
+          JSON.stringify((p as any).preferredLocations || (loc ? [loc] : [])),
+          loc?.displayName || null,
+          loc?.area || null,
+          loc?.city || null,
+          typeof loc?.latitude === 'number' ? loc.latitude : null,
+          typeof loc?.longitude === 'number' ? loc.longitude : null,
+          loc?.provider || null,
+          loc?.providerPlaceId || null,
+          Boolean(loc?.needsReselect),
           p.createdAt,
           p.updatedAt,
         ]
@@ -694,16 +734,17 @@ class PostgresStore {
       await client.query(
         `INSERT INTO user_preferences (
            user_id, preferred_gender, preferred_modalities, min_budget, max_budget,
-           preferred_suburbs, sleep_patterns, cleanliness_levels, dietary_types,
+           preferred_suburbs, max_distance_km, sleep_patterns, cleanliness_levels, dietary_types,
            smoking_habits, alcohol_habits, household_vibes, guest_frequencies,
            max_age_gap, verified_only, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
          ON CONFLICT (user_id) DO UPDATE SET
            preferred_gender = EXCLUDED.preferred_gender,
            preferred_modalities = EXCLUDED.preferred_modalities,
            min_budget = EXCLUDED.min_budget,
            max_budget = EXCLUDED.max_budget,
            preferred_suburbs = EXCLUDED.preferred_suburbs,
+           max_distance_km = EXCLUDED.max_distance_km,
            sleep_patterns = EXCLUDED.sleep_patterns,
            cleanliness_levels = EXCLUDED.cleanliness_levels,
            dietary_types = EXCLUDED.dietary_types,
@@ -717,10 +758,11 @@ class PostgresStore {
         [
           pref.userId,
           pref.preferredGender || null,
-          pref.preferredModalities || null,
+          pref.modalities || (pref as any).preferredModalities || null,
           pref.minBudget ?? null,
           pref.maxBudget ?? null,
           pref.preferredSuburbs || null,
+          pref.maxDistanceKm ?? null,
           pref.sleepPatterns || null,
           pref.cleanlinessLevels || null,
           pref.dietaryTypes || null,

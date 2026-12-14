@@ -46,24 +46,26 @@ describe('Profile Refinements & Bug Fixes Test Suite', () => {
     assert.ok(html.includes("name: 'Professional Life'"), "Completion breakdown must use name: 'Professional Life'");
   });
 
-  test('TC-PROF-MAP-01: Location search input, dropdown, and chips markup are present', () => {
+  test('TC-PROF-MAP-01: Single Location search input, dropdown, and chip markup are present', () => {
     assert.ok(html.includes('id="profLocSearchInput"'), 'Map search input must be present');
     assert.ok(html.includes('id="locSuggestionsDropdown"'), 'Suggestions dropdown must be present');
     assert.ok(html.includes('id="locSearchSpinner"'), 'Search spinner must be present');
-    assert.ok(html.includes('id="profSelectedLocationsChips"'), 'Selected locations chips wrapper must be present');
-    assert.ok(html.includes('id="locCountBadge"'), 'Location counter badge must be present');
+    assert.ok(html.includes('id="profSelectedLocationsChips"'), 'Selected location chip wrapper must be present');
+    assert.ok(!html.includes('Preferred locations'), 'Legacy plural Preferred locations label must be removed');
+    assert.ok(!html.includes('Preferred location'), 'Legacy Preferred location label must be removed');
   });
 
-  test('TC-PROF-MAP-02: Local curated dataset contains verified coordinates for Trivandrum hubs', () => {
+  test('TC-PROF-MAP-02: Local curated dataset contains verified coordinates across launch cities', () => {
     assert.ok(html.includes('LOCAL_MAP_LOCATIONS = ['), 'Curated dataset must be defined');
     assert.ok(html.includes("'Kazhakkoottam'"), 'Kazhakkoottam must be in curated dataset');
     assert.ok(html.includes("'Technopark'"), 'Technopark must be in curated dataset');
     assert.ok(html.includes("'Kariavattom'"), 'Kariavattom must be in curated dataset');
-    assert.ok(html.includes("'Sreekaryam'"), 'Sreekaryam must be in curated dataset');
     assert.ok(html.includes("'Kowdiar'"), 'Kowdiar must be in curated dataset');
+    assert.ok(html.includes("'Kakkanad'"), 'Kakkanad (Kochi) must be in curated dataset');
+    assert.ok(html.includes("'Koramangala'"), 'Koramangala (Bengaluru) must be in curated dataset');
   });
 
-  test('TC-PROF-LOGIC-01: Location migration, deduplication, and max limit logic in script', () => {
+  test('TC-PROF-LOGIC-01: Single-location migration, unresolvable flag, replacement, and removal logic in script', () => {
     // Extract script code and evaluate location helpers in a sandbox
     const scriptRegex = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
     const match = scriptRegex.exec(html);
@@ -106,63 +108,68 @@ describe('Profile Refinements & Bug Fixes Test Suite', () => {
     // Evaluate script in sandbox
     vm.runInContext(match[1], sandbox);
 
-    // 1. Test legacy migration
+    // 1. Test legacy multi-suburb migration keeps ONLY first location
     assert.equal(typeof sandbox.initProfileLocations, 'function');
     sandbox.initProfileLocations({ preferredSuburbs: ['KAZHAKKOOTTAM', 'KARIAVATTOM'] });
-    assert.equal(sandbox.currentSelectedLocations.length, 2);
+    assert.equal(sandbox.currentSelectedLocations.length, 1, 'Legacy multi-suburb migration must keep single location');
     assert.equal(sandbox.currentSelectedLocations[0].name, 'Kazhakkoottam');
     assert.ok(sandbox.currentSelectedLocations[0].lat > 8.0, 'Must have valid latitude');
     assert.ok(sandbox.currentSelectedLocations[0].lng > 76.0, 'Must have valid longitude');
     assert.ok(Boolean(sandbox.currentSelectedLocations[0].placeId), 'Must have placeId');
 
-    // 2. Test fallback migration for unknown suburb string
+    // 2. Test unresolvable legacy location is preserved with needsReselect flag
     sandbox.initProfileLocations({ preferredSuburbs: ['KULATHOOR_CUSTOM'] });
     assert.equal(sandbox.currentSelectedLocations.length, 1);
     assert.ok(sandbox.currentSelectedLocations[0].name.includes('Kulathoor'));
-    assert.ok(sandbox.currentSelectedLocations[0].lat !== undefined);
+    assert.equal(sandbox.currentSelectedLocations[0].needsReselect, true, 'Unresolvable legacy location must flag needsReselect');
 
-    // 3. Test preservation of already-existing rich preferredLocations
-    const richLocations = [
-      { id: 'custom-1', placeId: 'osm-1', name: 'Technopark Phase 3', displayName: 'Technopark Phase 3, Trivandrum', lat: 8.55, lng: 76.88 }
-    ];
-    sandbox.initProfileLocations({ preferredLocations: richLocations });
+    // 3. Test preservation of structured single profile.location
+    sandbox.initProfileLocations({
+      location: {
+        displayName: 'Koramangala, Bengaluru',
+        area: 'Koramangala',
+        city: 'Bengaluru',
+        latitude: 12.9352,
+        longitude: 77.6245,
+        provider: 'geoapify',
+        providerPlaceId: 'geo-blr-1',
+        needsReselect: false
+      }
+    });
     assert.equal(sandbox.currentSelectedLocations.length, 1);
-    assert.equal(sandbox.currentSelectedLocations[0].name, 'Technopark Phase 3');
+    assert.equal(sandbox.currentSelectedLocations[0].name, 'Koramangala');
+    assert.equal(sandbox.currentSelectedLocations[0].city, 'Bengaluru');
 
-    // 4. Test deduplication
+    // 4. Test re-selecting the same location keeps single selection intact
     sandbox.currentLocSuggestions = [
-      { id: 'tvm-technopark', placeId: 'osm-2442462', name: 'Technopark', displayName: 'Technopark Campus', lat: 8.55, lng: 76.88 }
+      { id: 'tvm-technopark', placeId: 'curated-tvm-technopark', providerPlaceId: 'curated-tvm-technopark', name: 'Technopark', displayName: 'Technopark, Thiruvananthapuram, Kerala', area: 'Technopark', city: 'Thiruvananthapuram', lat: 8.5567, lng: 76.8814 }
     ];
-    sandbox.currentSelectedLocations = [
-      { id: 'tvm-technopark', placeId: 'osm-2442462', name: 'Technopark', displayName: 'Technopark Campus', lat: 8.55, lng: 76.88 }
-    ];
-    let toastMsg = '';
-    sandbox.showToast = (msg: string) => { toastMsg = msg; };
+    sandbox.initProfileLocations({
+      location: {
+        displayName: 'Technopark, Thiruvananthapuram, Kerala',
+        area: 'Technopark',
+        city: 'Thiruvananthapuram',
+        latitude: 8.5567,
+        longitude: 76.8814,
+        provider: 'curated',
+        providerPlaceId: 'curated-tvm-technopark'
+      }
+    });
     sandbox.selectLocationSuggestion(0);
-    assert.equal(sandbox.currentSelectedLocations.length, 1, 'Duplicate must not be added');
-    assert.ok(toastMsg.includes('already added'), 'Toast must notify already added');
+    assert.equal(sandbox.currentSelectedLocations.length, 1, 'Re-selecting must keep exactly 1 location');
+    assert.equal(sandbox.currentSelectedLocations[0].area, 'Technopark');
 
-    // 5. Test max limit (5)
-    sandbox.currentSelectedLocations = [
-      { id: 'loc-1', placeId: '1', name: 'L1', displayName: 'L1', lat: 1, lng: 1 },
-      { id: 'loc-2', placeId: '2', name: 'L2', displayName: 'L2', lat: 1, lng: 1 },
-      { id: 'loc-3', placeId: '3', name: 'L3', displayName: 'L3', lat: 1, lng: 1 },
-      { id: 'loc-4', placeId: '4', name: 'L4', displayName: 'L4', lat: 1, lng: 1 },
-      { id: 'loc-5', placeId: '5', name: 'L5', displayName: 'L5', lat: 1, lng: 1 }
-    ];
+    // 5. Test selecting a different location cleanly replaces the single location
     sandbox.currentLocSuggestions = [
-      { id: 'loc-6', placeId: '6', name: 'L6', displayName: 'L6', lat: 1, lng: 1 }
+      { id: 'kochi-kakkanad', placeId: 'curated-kochi-kakkanad', name: 'Kakkanad', displayName: 'Kakkanad, Kochi, Kerala', area: 'Kakkanad', city: 'Kochi', lat: 10.0159, lng: 76.3419 }
     ];
-    let alertMsg = '';
-    sandbox.alert = (msg: string) => { alertMsg = msg; };
     sandbox.selectLocationSuggestion(0);
-    assert.equal(sandbox.currentSelectedLocations.length, 5, 'Must not exceed 5 locations');
-    assert.ok(alertMsg.includes('5'), 'Must alert 5 location limit');
+    assert.equal(sandbox.currentSelectedLocations.length, 1, 'Must remain a single location');
+    assert.equal(sandbox.currentSelectedLocations[0].name, 'Kakkanad');
 
-    // 6. Test removal
-    sandbox.removeSelectedLocation('loc-3');
-    assert.equal(sandbox.currentSelectedLocations.length, 4);
-    assert.ok(!sandbox.currentSelectedLocations.some((l: any) => l.id === 'loc-3'));
+    // 6. Test removal clears selection
+    sandbox.removeSelectedLocation('curated-kochi-kakkanad');
+    assert.equal(sandbox.currentSelectedLocations.length, 0);
   });
 
   test('TC-PROF-RESPONSIVE-01: Responsive form grid and dropdown positioning CSS rules', () => {

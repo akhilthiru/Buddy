@@ -13,6 +13,7 @@ export interface Env {
   COOKIE_SECRET: string;
   CORS_ORIGIN: string;
   GEMINI_API_KEY?: string;
+  GEOAPIFY_API_KEY?: string;
 }
 
 export const env: Env = {
@@ -34,4 +35,5 @@ export const env: Env = {
   COOKIE_SECRET: process.env.COOKIE_SECRET || 'flatmate-cookie-secret-2026',
   CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:3000',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+  GEOAPIFY_API_KEY: process.env.GEOAPIFY_API_KEY,
 };

@@ -11,6 +11,7 @@ import type {
   TrivandrumSuburb,
   UserStatus,
 } from '../modules/matching/matching.types.ts';
+import type { ProfileLocationRecord } from '../modules/locations/location.service.ts';
 
 export interface DbUser {
   id: string;
@@ -49,6 +50,7 @@ export interface DbUserProfile {
   avatarUrl?: string;
   isOnboardingCompleted: boolean;
   registrationWizardDismissed?: boolean;
+  location?: ProfileLocationRecord;
   preferredSuburbs: TrivandrumSuburb[];
   interests?: string[];
   photos: Array<{ id: string; photoUrl: string; orderIndex: number; isPrimary: boolean }>;
