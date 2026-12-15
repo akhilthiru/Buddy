@@ -498,13 +498,15 @@ describe('Profile Refinements & Bug Fixes Test Suite', () => {
       assert.ok(html.includes(`name: '${cat}'`), `Category '${cat}' must be in INTEREST_CATEGORIES`);
     }
 
-    // 4. Show more / Show less toggle, Section dividers, Compact chips, & Max 5 limit
+    // 4. Show more / Show less toggle, Section dividers, Compact chips, no progress ring & unlimited interests
     assert.ok(html.includes('interest-show-more-btn'), 'Must have Show more/less toggle button class');
     assert.ok(html.includes('Show more ▾') && html.includes('Show less ▴'), 'Show more/less must include chevron');
     assert.ok(html.includes('border-bottom: 1px solid #E5E7EB;'), 'Sections must be separated by 1px #E5E7EB divider');
     assert.ok(html.includes('toggleCategoryExpand('), 'Must have toggleCategoryExpand function');
-    assert.ok(html.includes('tempSelectedInterests.size >= 5'), 'Must enforce max 5 interests limit');
-    assert.ok(html.includes('You\'ve chosen the maximum'), 'Must announce when maximum reached');
+    assert.equal(html.includes('id="ring-slot-prof-sec-interests"'), false, 'Interests section must not render a progress ring');
+    assert.equal(html.includes('tempSelectedInterests.size >= 5'), false, 'Interests selection must allow more than 5 items');
+    assert.equal(html.includes("You've chosen the maximum"), false, 'Must remove max 5 interests cap copy');
+    assert.ok(html.includes('Select as many interests as you like.'), 'Counter copy must reflect unlimited interests selection');
     assert.ok(html.includes('interest-pill-badge'), 'Must style badges as accessible pills');
     assert.ok(html.includes('role="checkbox"'), 'Badge must have role="checkbox" for accessibility');
     assert.ok(html.includes('height: 34px;') && html.includes('padding: 6px 10px;') && html.includes('gap: 6px;'), 'Chips must use compact 34px height, 6px 10px padding, and 6px gap');

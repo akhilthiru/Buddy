@@ -7,7 +7,7 @@ import * as vm from 'node:vm';
 import { app } from '../src/app.ts';
 import { db } from '../src/database/in-memory-db.ts';
 import { AuthService } from '../src/modules/auth/auth.service.ts';
-import { calculateRoomCompletion, isRoomLive, getRoomMissingRequiredFields } from '../src/lib/profile-progress.ts';
+import { calculateRoomCompletion, calculateRoomRequiredProgress, isRoomLive, getRoomMissingRequiredFields } from '../src/lib/profile-progress.ts';
 import { renderClientAppHtml } from '../src/app/client-app.html.ts';
 
 // 1x1 valid PNG pixel
@@ -1018,9 +1018,9 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
       profileHtml.includes('id="profileRoomArrowBtn"') && profileHtml.includes("onclick=\"navigateTab(&apos;room&apos;)\""),
       'Navigation to room happens only through arrow button'
     );
-    assert.equal(
-      profileHtml.includes('<div class="profile-card" id="prof-sec-room-entry">'),
-      true,
+    assert.ok(
+      /<div class="profile-card[^"]*" id="prof-sec-room-entry"[^>]*>/.test(profileHtml) &&
+        !/id="prof-sec-room-entry"[^>]*onclick=/.test(profileHtml),
       'Outer Rooms card div must match existing cards and not be clickable itself'
     );
 
@@ -1414,5 +1414,95 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
     vm.runInContext(scriptMatch[1], sandbox);
     await sandbox.loadFeed();
     assert.ok(makeEl('cardStack').innerHTML.includes('No profiles yet'), 'Empty Match view must display "No profiles yet"');
+  });
+
+  it('9. Match card tinted icons/badges, unlimited Interests/Furnishing without rings, and Room required-only gradient progress', () => {
+    const html = renderClientAppHtml();
+
+    // 1. Per-icon subtle muted color rules & neutral badge styling with consistent nowrap flex-wrap layout
+    for (const p of ['location', 'budget', 'moveInFlexibility', 'occupation', 'sleep', 'cleanliness', 'vibe', 'roomPetsAllowed']) {
+      assert.ok(html.includes(`.param-badge[data-param="${p}"]`), `ParamBadge semantic icon color rule missing for ${p}`);
+    }
+    assert.ok(html.includes('border-radius: 999px;') && html.includes('background: var(--icon-bg);') && html.includes('color: var(--icon-fg);'), 'Icon chip uses soft tinted background and icon color');
+    assert.equal(html.includes('--badge-bg:'), false, 'Neutral badge style must not use coloured badge fill variables');
+    assert.ok(html.includes('background: var(--surface-subtle);') && html.includes('border: 1px solid var(--card-divider);') && html.includes('color: var(--text);'), 'Badges use neutral background, border, and text colour');
+    assert.ok(html.includes('white-space: nowrap;') && html.includes('flex: 0 0 auto;') && html.includes('width: auto;'), 'Badges keep labels single-line and size to content');
+
+    // 2. Interests & Furnishing remove progress rings and limits
+    assert.equal(html.includes('ring-slot-prof-sec-interests'), false, 'Interests progress ring removed');
+    assert.equal(html.includes('ring-slot-room-sec-furnishing'), false, 'Furnishing progress ring removed');
+    assert.equal(html.includes('tempSelectedInterests.size >= 5'), false, 'No 5-interest maximum cap');
+
+    // 3. Room required-only progress ignores optional furnishing
+    assert.deepEqual(calculateRoomRequiredProgress(null), { completedFields: 0, totalFields: 6, percentage: 0 });
+    assert.deepEqual(
+      calculateRoomRequiredProgress({ furnishings: ['tv', 'sofa', 'ac', 'wifi'], monthlyRent: 9000 }),
+      { completedFields: 0, totalFields: 6, percentage: 0 }
+    );
+    assert.deepEqual(
+      calculateRoomRequiredProgress({
+        roomAvailable: true,
+        propertyType: 'FLAT',
+        configuration: '2_BHK',
+      }),
+      { completedFields: 3, totalFields: 6, percentage: 50 }
+    );
+    assert.deepEqual(
+      calculateRoomRequiredProgress({
+        roomAvailable: true,
+        propertyType: 'FLAT',
+        configuration: '2_BHK',
+        locationLocality: 'Kazhakkoottam',
+        locationCity: 'Thiruvananthapuram',
+        photos: [{ photoUrl: '/a.jpg' }, { photoUrl: '/b.jpg' }],
+      }),
+      { completedFields: 6, totalFields: 6, percentage: 100 }
+    );
+
+    // 4. Rooms entry card uses proportional gradient fill and has NO ring, bar, or % badge
+    assert.equal(html.includes('ring-slot-prof-sec-room-entry'), false, 'Rooms entry card has no progress ring');
+    const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+    const elements = new Map<string, any>();
+    const makeEl = (id: string) => {
+      if (!elements.has(id)) {
+        elements.set(id, { id, style: { setProperty: () => {} }, classList: { toggle: () => {}, add: () => {}, remove: () => {}, contains: () => false }, setAttribute: () => {}, innerHTML: '' });
+      }
+      return elements.get(id);
+    };
+    const sandbox: Record<string, any> = {
+      URLSearchParams,
+      location: { search: '', pathname: '/', origin: 'http://localhost' },
+      history: { pushState: () => {}, replaceState: () => {} },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      document: { title: '', body: makeEl('body'), addEventListener: () => {}, removeEventListener: () => {}, getElementById: makeEl, querySelectorAll: () => [], querySelector: () => null },
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    };
+    sandbox.window = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(scriptMatch[1], sandbox);
+
+    const card0 = sandbox.renderProfileRoomEntryCard({ furnishings: ['tv', 'sofa', 'ac', 'wifi'] });
+    assert.ok(card0.includes('data-room-progress="0"') && !card0.includes('has-room-progress'), '0% stays plain even with furnishings');
+    const card50 = sandbox.renderProfileRoomEntryCard({ roomAvailable: true, propertyType: 'FLAT', configuration: '2_BHK' });
+    assert.ok(card50.includes('data-room-progress="50"') && card50.includes('has-room-progress') && card50.includes('--room-progress: 50%;'), '50% fills halfway');
+    const card100 = sandbox.renderProfileRoomEntryCard({
+      roomAvailable: true,
+      propertyType: 'FLAT',
+      configuration: '2_BHK',
+      locationLocality: 'Kazhakkoottam',
+      locationCity: 'Thiruvananthapuram',
+      photos: [{ photoUrl: '/a.jpg' }, { photoUrl: '/b.jpg' }],
+    });
+    assert.ok(card100.includes('data-room-progress="100"') && card100.includes('is-room-progress-complete'), '100% fills fully');
+
+    // Selecting > 5 interests works cleanly via toggleInterestSelection
+    vm.runInContext(
+      `tempSelectedInterests = new Set();
+       ['coffee', 'cooking', 'movies', 'cricket', 'running', 'reading'].forEach(id => toggleInterestSelection(id));`,
+      sandbox
+    );
+    assert.equal(vm.runInContext('tempSelectedInterests.size', sandbox), 6);
+    assert.equal(makeEl('interestsCounterText').textContent, '6 interests selected.');
   });
 });
