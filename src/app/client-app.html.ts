@@ -1,6 +1,7 @@
 import {
   calculateProfileCompletion,
   calculateRoomCompletion,
+  calculateRoomRequiredProgress,
   isRoomLive,
   getRoomMissingRequiredFields,
   getMissingBasicFields,
@@ -57,6 +58,9 @@ export function renderClientAppHtml(): string {
       --tooltip-bg: #0F172A;
       --tooltip-text: #FFFFFF;
       --success: #10B981;
+      --room-progress-tint-start: rgba(16, 185, 129, 0.10);
+      --room-progress-tint-end: rgba(16, 185, 129, 0.04);
+      --room-progress-border: rgba(16, 185, 129, 0.24);
       --warning: #F59E0B;
       --danger: #EF4444;
       --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
@@ -82,6 +86,9 @@ export function renderClientAppHtml(): string {
         --tooltip-text: #111111;
         --brand-tint: #2E1612;
         --brand-tint-text: #FF856B;
+        --room-progress-tint-start: rgba(16, 185, 129, 0.14);
+        --room-progress-tint-end: rgba(16, 185, 129, 0.06);
+        --room-progress-border: rgba(16, 185, 129, 0.28);
       }
     }
     :root[data-theme="dark"] {
@@ -100,6 +107,9 @@ export function renderClientAppHtml(): string {
       --tooltip-text: #111111;
       --brand-tint: #2E1612;
       --brand-tint-text: #FF856B;
+      --room-progress-tint-start: rgba(16, 185, 129, 0.14);
+      --room-progress-tint-end: rgba(16, 185, 129, 0.06);
+      --room-progress-border: rgba(16, 185, 129, 0.28);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -1009,24 +1019,30 @@ export function renderClientAppHtml(): string {
     .interests-overview-badges-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
       align-items: center;
+      width: 100%;
+      min-width: 0;
     }
     .interests-overview-badge {
-      height: 34px;
-      box-sizing: border-box;
       display: inline-flex;
       align-items: center;
+      flex: 0 0 auto;
       gap: 6px;
-      background: #FFFFFF;
-      border: 1px solid #E5E7EB;
-      border-radius: 9999px;
-      padding: 6px 10px;
+      width: auto;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 30px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--card-divider);
+      color: var(--text);
       font-size: 13px;
       font-weight: 500;
-      color: #111111;
+      line-height: 1.25;
       white-space: nowrap;
-      line-height: 1.2;
+      box-sizing: border-box;
     }
     .interests-overview-badge-icon {
       font-size: 14px;
@@ -1101,8 +1117,10 @@ export function renderClientAppHtml(): string {
     .interests-pills-wrap {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
       align-items: center;
+      width: 100%;
+      min-width: 0;
     }
     .interest-pill-badge {
       height: 34px;
@@ -1115,6 +1133,10 @@ export function renderClientAppHtml(): string {
       color: #111111;
       display: inline-flex;
       align-items: center;
+      flex: 0 0 auto;
+      width: auto;
+      max-width: 100%;
+      white-space: nowrap;
       gap: 6px;
       cursor: pointer;
       user-select: none;
@@ -1531,6 +1553,14 @@ export function renderClientAppHtml(): string {
       color: var(--text-muted);
       flex-shrink: 0;
     }
+    .property-row-icon[data-icon="wallet"] { background: #DCFCE7; color: #15803D; }
+    .property-row-icon[data-icon="bills"] { background: #ECFDF5; color: #059669; }
+    .property-row-icon[data-icon="vibe"] { background: #F3E8FF; color: #7E22CE; }
+    .property-row-icon[data-icon="calendar"] { background: #DBEAFE; color: #2563EB; }
+    .property-row-icon[data-icon="users"] { background: #E0F2FE; color: #0284C7; }
+    .property-row-icon[data-icon="sleep"] { background: #EDE9FE; color: #6D28D9; }
+    .property-row-icon[data-icon="home"],
+    .property-row-icon[data-icon="pin"] { background: #FEE2E2; color: #DC2626; }
     .property-row-icon svg {
       width: 16px;
       height: 16px;
@@ -1592,25 +1622,29 @@ export function renderClientAppHtml(): string {
       min-width: 0;
     }
     .param-badge {
+      --icon-bg: rgba(15, 23, 42, 0.06);
+      --icon-fg: #475569;
       position: relative;
       display: inline-flex;
       align-items: center;
       flex: 0 0 auto;
       gap: 6px;
       background: var(--surface-subtle);
-      border: 1px solid transparent;
+      border: 1px solid var(--card-divider);
       color: var(--text);
       font-size: 13px;
       font-weight: 500;
       line-height: 1.25;
-      padding: 5px 10px;
-      min-height: 28px;
+      padding: 4px 10px;
+      min-height: 30px;
       border-radius: 999px;
       cursor: pointer;
       text-align: left;
       width: auto;
       max-width: 100%;
       min-width: 0;
+      white-space: nowrap;
+      box-sizing: border-box;
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .param-badge::after {
@@ -1623,16 +1657,111 @@ export function renderClientAppHtml(): string {
       min-height: 44px;
       border-radius: 999px;
     }
+    .param-badge[data-param="location"] {
+      --icon-bg: #FEE2E2;
+      --icon-fg: #DC2626;
+    }
+    .param-badge[data-param="budget"] {
+      --icon-bg: #DCFCE7;
+      --icon-fg: #15803D;
+    }
+    .param-badge[data-param="moveInFlexibility"] {
+      --icon-bg: #DBEAFE;
+      --icon-fg: #2563EB;
+    }
+    .param-badge[data-param="occupation"] {
+      --icon-bg: #FEF3C7;
+      --icon-fg: #B45309;
+    }
+    .param-badge[data-param="collegeOrCompany"],
+    .param-badge[data-param="education"],
+    .param-badge[data-param="workMode"] {
+      --icon-bg: #FFEDD5;
+      --icon-fg: #C2410C;
+    }
+    .param-badge[data-param="sleep"] {
+      --icon-bg: #EDE9FE;
+      --icon-fg: #6D28D9;
+    }
+    .param-badge[data-param="cleanliness"] {
+      --icon-bg: #E0E7FF;
+      --icon-fg: #4F46E5;
+    }
+    .param-badge[data-param="vibe"] {
+      --icon-bg: #F3E8FF;
+      --icon-fg: #7E22CE;
+    }
+    .param-badge[data-param="roomPetsAllowed"] {
+      --icon-bg: #FFEDD5;
+      --icon-fg: #C2410C;
+    }
+    .param-badge[data-param="roomCookingAllowed"] {
+      --icon-bg: #FEF3C7;
+      --icon-fg: #D97706;
+    }
+    .param-badge[data-param="food"] {
+      --icon-bg: #D1FAE5;
+      --icon-fg: #059669;
+    }
+    .param-badge[data-param="visitors"],
+    .param-badge[data-param="roomVisitorsPolicy"] {
+      --icon-bg: #E0F2FE;
+      --icon-fg: #0284C7;
+    }
+    .param-badge[data-param="sharing"] {
+      --icon-bg: #CFFAFE;
+      --icon-fg: #0891B2;
+    }
+    .param-badge[data-param="bills"] {
+      --icon-bg: #DCFCE7;
+      --icon-fg: #16A34A;
+    }
+    .param-badge[data-param="smoking"],
+    .param-badge[data-param="roomSubstancePolicy"] {
+      --icon-bg: #FFE4E6;
+      --icon-fg: #BE123C;
+    }
+    .param-badge[data-param="drinking"] {
+      --icon-bg: #FAE8FF;
+      --icon-fg: #A21CAF;
+    }
+    .param-badge[data-param="gender"],
+    .param-badge[data-param="preferredGender"],
+    .param-badge[data-param="pronouns"] {
+      --icon-bg: #E2E8F0;
+      --icon-fg: #475569;
+    }
+    .param-badge[data-param="languages"] {
+      --icon-bg: #CCFBF1;
+      --icon-fg: #0F766E;
+    }
+    .param-badge[data-param="height"] {
+      --icon-bg: #E7E5E4;
+      --icon-fg: #57534E;
+    }
+    .param-badge[data-param="religion"],
+    .param-badge[data-param="kids"] {
+      --icon-bg: #FCE7F3;
+      --icon-fg: #BE185D;
+    }
+    .param-badge[data-param="zodiac"],
+    .param-badge[data-param="politics"] {
+      --icon-bg: #EDE9FE;
+      --icon-fg: #7C3AED;
+    }
     .param-badge.is-muted {
       background: var(--pill-muted-bg);
+      border-color: var(--card-divider);
       color: var(--text-muted);
+      --icon-bg: rgba(15, 23, 42, 0.05);
+      --icon-fg: var(--text-muted);
     }
     .param-badge:hover,
     .param-badge:focus-visible,
     .match-tip-wrap.is-open > .param-badge {
-      background: var(--brand-tint);
-      border-color: rgba(255, 107, 74, 0.28);
-      color: var(--brand-tint-text);
+      background: var(--surface-subtle);
+      border-color: var(--card-border);
+      color: var(--text);
     }
     .param-badge.is-muted:hover,
     .param-badge.is-muted:focus-visible,
@@ -1645,28 +1774,124 @@ export function renderClientAppHtml(): string {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      color: var(--text-muted);
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--icon-bg);
+      color: var(--icon-fg);
       flex-shrink: 0;
-    }
-    .param-badge:hover .param-badge-icon,
-    .param-badge:focus-visible .param-badge-icon,
-    .match-tip-wrap.is-open > .param-badge .param-badge-icon {
-      color: var(--brand-tint-text);
-    }
-    .param-badge.is-muted:hover .param-badge-icon,
-    .param-badge.is-muted:focus-visible .param-badge-icon,
-    .match-tip-wrap.is-open > .param-badge.is-muted .param-badge-icon {
-      color: var(--text-muted);
     }
     .param-badge-icon svg {
-      width: 15px;
-      height: 15px;
+      width: 13px;
+      height: 13px;
       flex-shrink: 0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge {
+        background: var(--surface-subtle);
+        border-color: var(--card-divider);
+        color: var(--text);
+        --icon-bg: rgba(148, 163, 184, 0.18);
+        --icon-fg: #CBD5E1;
+      }
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="location"] {
+        --icon-bg: rgba(248, 113, 113, 0.2);
+        --icon-fg: #F87171;
+      }
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="budget"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="bills"] {
+        --icon-bg: rgba(74, 222, 128, 0.18);
+        --icon-fg: #4ADE80;
+      }
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="moveInFlexibility"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="visitors"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="roomVisitorsPolicy"] {
+        --icon-bg: rgba(96, 165, 250, 0.18);
+        --icon-fg: #60A5FA;
+      }
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="occupation"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="workMode"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="collegeOrCompany"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="education"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="roomCookingAllowed"] {
+        --icon-bg: rgba(251, 191, 36, 0.18);
+        --icon-fg: #FBBF24;
+      }
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="sleep"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="cleanliness"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="vibe"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="zodiac"],
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="politics"] {
+        --icon-bg: rgba(167, 139, 250, 0.18);
+        --icon-fg: #A78BFA;
+      }
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge[data-param="roomPetsAllowed"] {
+        --icon-bg: rgba(251, 146, 60, 0.18);
+        --icon-fg: #FB923C;
+      }
+      :root[data-supports-dark="true"]:not([data-theme="light"]) .param-badge.is-muted {
+        background: var(--pill-muted-bg);
+        border-color: var(--card-divider);
+        color: var(--text-muted);
+        --icon-bg: rgba(255, 255, 255, 0.06);
+        --icon-fg: var(--text-muted);
+      }
+    }
+    :root[data-theme="dark"] .param-badge {
+      background: var(--surface-subtle);
+      border-color: var(--card-divider);
+      color: var(--text);
+      --icon-bg: rgba(148, 163, 184, 0.18);
+      --icon-fg: #CBD5E1;
+    }
+    :root[data-theme="dark"] .param-badge[data-param="location"] {
+      --icon-bg: rgba(248, 113, 113, 0.2);
+      --icon-fg: #F87171;
+    }
+    :root[data-theme="dark"] .param-badge[data-param="budget"],
+    :root[data-theme="dark"] .param-badge[data-param="bills"] {
+      --icon-bg: rgba(74, 222, 128, 0.18);
+      --icon-fg: #4ADE80;
+    }
+    :root[data-theme="dark"] .param-badge[data-param="moveInFlexibility"],
+    :root[data-theme="dark"] .param-badge[data-param="visitors"],
+    :root[data-theme="dark"] .param-badge[data-param="roomVisitorsPolicy"] {
+      --icon-bg: rgba(96, 165, 250, 0.18);
+      --icon-fg: #60A5FA;
+    }
+    :root[data-theme="dark"] .param-badge[data-param="occupation"],
+    :root[data-theme="dark"] .param-badge[data-param="workMode"],
+    :root[data-theme="dark"] .param-badge[data-param="collegeOrCompany"],
+    :root[data-theme="dark"] .param-badge[data-param="education"],
+    :root[data-theme="dark"] .param-badge[data-param="roomCookingAllowed"] {
+      --icon-bg: rgba(251, 191, 36, 0.18);
+      --icon-fg: #FBBF24;
+    }
+    :root[data-theme="dark"] .param-badge[data-param="sleep"],
+    :root[data-theme="dark"] .param-badge[data-param="cleanliness"],
+    :root[data-theme="dark"] .param-badge[data-param="vibe"],
+    :root[data-theme="dark"] .param-badge[data-param="zodiac"],
+    :root[data-theme="dark"] .param-badge[data-param="politics"] {
+      --icon-bg: rgba(167, 139, 250, 0.18);
+      --icon-fg: #A78BFA;
+    }
+    :root[data-theme="dark"] .param-badge[data-param="roomPetsAllowed"] {
+      --icon-bg: rgba(251, 146, 60, 0.18);
+      --icon-fg: #FB923C;
+    }
+    :root[data-theme="dark"] .param-badge.is-muted {
+      background: var(--pill-muted-bg);
+      border-color: var(--card-divider);
+      color: var(--text-muted);
+      --icon-bg: rgba(255, 255, 255, 0.06);
+      --icon-fg: var(--text-muted);
     }
     .param-badge-text {
       min-width: 0;
-      white-space: normal;
-      overflow-wrap: break-word;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .match-bio-divider {
       padding-top: 6px;
@@ -1698,6 +1923,7 @@ export function renderClientAppHtml(): string {
       align-items: center;
       vertical-align: middle;
       flex: 0 0 auto;
+      width: auto;
       max-width: 100%;
       min-width: 0;
     }
@@ -2052,20 +2278,36 @@ export function renderClientAppHtml(): string {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
+      align-items: center;
+      width: 100%;
+      min-width: 0;
     }
     .match-chip {
       display: inline-flex;
       align-items: center;
+      flex: 0 0 auto;
       gap: 6px;
+      width: auto;
+      max-width: 100%;
+      min-width: 0;
       background: var(--surface-subtle);
-      border: 1px solid transparent;
+      border: 1px solid var(--card-divider);
       color: var(--text);
       font-size: 13px;
       font-weight: 500;
-      padding: 5px 10px;
-      min-height: 28px;
+      padding: 4px 10px;
+      min-height: 30px;
       border-radius: 999px;
       line-height: 1.25;
+      white-space: nowrap;
+      box-sizing: border-box;
+    }
+    .match-chip > span,
+    .interests-overview-badge > span:not(.interests-overview-badge-icon) {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .match-chip svg,
     .match-hero-subline svg {
@@ -2073,6 +2315,12 @@ export function renderClientAppHtml(): string {
       height: 15px;
       flex-shrink: 0;
       color: var(--text-muted);
+    }
+    .match-chip[data-icon="sparkle"] svg {
+      color: #B45309;
+    }
+    .match-chip[data-icon="heart"] svg {
+      color: #BE185D;
     }
     .match-photo-prompt-img {
       width: 100%;
@@ -2849,6 +3097,26 @@ export function renderClientAppHtml(): string {
       padding: 24px;
       box-shadow: var(--shadow-sm);
       box-sizing: border-box;
+    }
+    #prof-sec-room-entry {
+      background: var(--card-bg);
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+    #prof-sec-room-entry.has-room-progress {
+      background: linear-gradient(
+        90deg,
+        var(--room-progress-tint-start) 0%,
+        var(--room-progress-tint-end) calc(max(var(--room-progress, 0%) - 6%, 0%)),
+        transparent calc(min(var(--room-progress, 0%) + 10%, 100%))
+      ), var(--card-bg);
+    }
+    #prof-sec-room-entry.has-room-progress.is-room-progress-complete {
+      background: linear-gradient(
+        135deg,
+        var(--room-progress-tint-start) 0%,
+        var(--room-progress-tint-end) 100%
+      ), var(--card-bg);
+      border-color: var(--room-progress-border);
     }
     .profile-header-card {
       background: white;
@@ -5049,7 +5317,7 @@ export function renderClientAppHtml(): string {
       </div>
 
       <div class="fullscreen-selection-body interests-overlay-body" style="padding-bottom: 28px;">
-        <div id="interestsCounterText" class="interests-counter-text">You can choose 5 more interests.</div>
+        <div id="interestsCounterText" class="interests-counter-text">Select as many interests as you like.</div>
         <div id="interestsCategoriesList" class="interests-categories-list">
           <!-- Dynamic categories and interest badges -->
         </div>
@@ -7153,6 +7421,7 @@ export function renderClientAppHtml(): string {
     // Shared Profile, Room Progress & Auto-Save Utilities (Single Source of Truth)
     ${calculateProfileCompletion.toString()}
     ${calculateRoomCompletion.toString()}
+    ${calculateRoomRequiredProgress.toString()}
     ${isRoomLive.toString()}
     ${getRoomMissingRequiredFields.toString()}
     ${getMissingBasicFields.toString()}
@@ -7284,7 +7553,6 @@ export function renderClientAppHtml(): string {
         'prof-sec-housing': comp.sections.housing,
         'prof-sec-lifestyle': comp.sections.lifestyle,
         'prof-sec-hosting': comp.sections.hosting,
-        'prof-sec-interests': comp.sections.interests,
         'prof-sec-trust': comp.sections.trust
       };
       for (const secId of Object.keys(ringMap)) {
@@ -7292,15 +7560,22 @@ export function renderClientAppHtml(): string {
         if (slot) slot.innerHTML = renderSectionProgressRing(ringMap[secId]);
       }
 
-      const roomComp = calculateRoomCompletion(currentRoom);
-      const roomSlot = document.getElementById('ring-slot-prof-sec-room-entry');
-      if (roomSlot) {
-        roomSlot.innerHTML = renderSectionProgressRing({
-          id: 'prof-sec-room-entry',
-          name: 'Room details',
-          percentage: roomComp.percentage,
-          status: { tooltip: currentRoom ? (roomComp.completedFields + ' of ' + roomComp.totalFields + ' completed') : 'Not started' }
-        });
+      const roomReqProg = calculateRoomRequiredProgress(currentRoom);
+      const roomEntryEl = document.getElementById('prof-sec-room-entry');
+      if (roomEntryEl) {
+        const pct = Math.max(0, Math.min(100, roomReqProg.percentage || 0));
+        if (typeof roomEntryEl.setAttribute === 'function') {
+          roomEntryEl.setAttribute('data-room-progress', String(pct));
+        }
+        if (roomEntryEl.style && typeof roomEntryEl.style.setProperty === 'function') {
+          roomEntryEl.style.setProperty('--room-progress', pct + '%');
+        } else if (roomEntryEl.style) {
+          roomEntryEl.style['--room-progress'] = pct + '%';
+        }
+        if (roomEntryEl.classList && typeof roomEntryEl.classList.toggle === 'function') {
+          roomEntryEl.classList.toggle('has-room-progress', pct > 0);
+          roomEntryEl.classList.toggle('is-room-progress-complete', pct >= 100);
+        }
       }
       if (activeTabName === 'profile-completion') {
         renderProfileCompletionDashboard();
@@ -7328,7 +7603,6 @@ export function renderClientAppHtml(): string {
         'room-sec-occupancy': comp.sections.occupancy,
         'room-sec-house-rules': comp.sections.houseRules,
         'room-sec-photos': comp.sections.photos,
-        'room-sec-furnishing': comp.sections.furnishing,
         'room-sec-parking': comp.sections.parking
       };
       for (const secId of Object.keys(ringMap)) {
@@ -7763,33 +8037,22 @@ export function renderClientAppHtml(): string {
     }
 
     function updateInterestsSaveButton() {
-      const btn = document.getElementById('interestsSaveBtn');
-      if (!btn) return;
-      const count = tempSelectedInterests.size;
-      btn.disabled = !hasInterestChanges();
-      btn.textContent = count > 0 ? 'Save (' + count + '/5)' : 'Save interests';
+      // Auto-saves immediately on chip toggle
     }
 
     function updateInterestsCounter() {
       const counterEl = document.getElementById('interestsCounterText');
       if (!counterEl) return;
       const count = tempSelectedInterests.size;
-      const remaining = 5 - count;
-      if (remaining > 1) {
-        counterEl.textContent = 'You can choose ' + remaining + ' more interests.';
-      } else if (remaining === 1) {
-        counterEl.textContent = 'You can choose 1 more interest.';
-      } else {
-        counterEl.textContent = "You've chosen the maximum";
-      }
+      counterEl.textContent = count > 0
+        ? (count + ' interest' + (count === 1 ? '' : 's') + ' selected.')
+        : 'Select as many interests as you like.';
       updateInterestsSaveButton();
     }
 
     function renderInterestsCategories() {
       const listEl = document.getElementById('interestsCategoriesList');
       if (!listEl) return;
-
-      const isMax = tempSelectedInterests.size >= 5;
 
       listEl.innerHTML = INTEREST_CATEGORIES.map(cat => {
         const isExpanded = expandedCategories.has(cat.id);
@@ -7799,8 +8062,7 @@ export function renderClientAppHtml(): string {
 
         const pillsHtml = visibleItems.map(item => {
           const isSelected = tempSelectedInterests.has(item.id);
-          const isDisabled = !isSelected && isMax;
-          const selClass = isSelected ? 'selected' : (isDisabled ? 'disabled' : '');
+          const selClass = isSelected ? 'selected' : '';
           const ariaChecked = isSelected ? 'true' : 'false';
 
           const emojiHtml = renderInterestEmojiHtml(item.emoji, 'interest-pill-icon');
@@ -7854,10 +8116,6 @@ export function renderClientAppHtml(): string {
       if (tempSelectedInterests.has(interestId)) {
         tempSelectedInterests.delete(interestId);
       } else {
-        if (tempSelectedInterests.size >= 5) {
-          showToast("You've reached the maximum of 5 interests. Remove one to add another.");
-          return;
-        }
         tempSelectedInterests.add(interestId);
       }
       updateInterestsCounter();
@@ -7873,10 +8131,6 @@ export function renderClientAppHtml(): string {
       tempSelectedInterests.clear();
       triggerAutoSave('prof-sec-interests', 'flush');
       if (activeTabName === 'profile') renderProfileView();
-    }
-
-    function updateInterestsSaveButton() {
-      // Auto-saves immediately on chip toggle
     }
 
     function toggleCategoryExpand(catId) {
@@ -7897,7 +8151,6 @@ export function renderClientAppHtml(): string {
 
     function renderInterestsCard(selectedIds) {
       const ids = Array.isArray(selectedIds) ? selectedIds : [];
-      const interestsSection = calculateProfileCompletion({ profile: { interests: ids } }, null).sections.interests;
       const hasInterests = ids.length > 0;
       const actionLabel = hasInterests ? 'Edit interests' : 'Add interests';
 
@@ -7934,7 +8187,6 @@ export function renderClientAppHtml(): string {
             renderSaveStatusSpan('prof-sec-interests') +
           '</div>' +
           '<div style="display: flex; align-items: center; gap: 10px;">' +
-            '<span id="ring-slot-prof-sec-interests">' + (interestsSection ? renderSectionProgressRing(interestsSection) : '') + '</span>' +
             '<button type="button" class="interests-card-action-btn" onclick="event.stopPropagation(); openInterestsSelectionPage()" aria-label="' + actionLabel + '">' +
               actionControlHtml +
             '</button>' +
@@ -9435,8 +9687,8 @@ export function renderClientAppHtml(): string {
 
     function renderProfileRoomEntryCard(roomArg) {
       const roomData = arguments.length > 0 ? roomArg : currentRoom;
-      const hasRoom = Boolean(roomData);
-      const roomComp = calculateRoomCompletion(roomData);
+      const roomReqProg = calculateRoomRequiredProgress(roomData);
+      const pct = Math.max(0, Math.min(100, roomReqProg.percentage || 0));
       const summaryParts = [];
       if (roomData) {
         if (roomData.configuration) summaryParts.push(getConfigurationDisplayLabel(roomData.configuration));
@@ -9451,22 +9703,19 @@ export function renderClientAppHtml(): string {
       const summaryText = summaryParts.length > 0
         ? summaryParts.join(' • ')
         : 'Add property specs, photos, furnishing, and parking';
-      const ringSection = {
-        id: 'prof-sec-room-entry',
-        name: 'Rooms',
-        percentage: roomComp.percentage,
-        status: {
-          tooltip: hasRoom ? (roomComp.completedFields + ' of ' + roomComp.totalFields + ' completed') : 'Not started'
-        }
-      };
 
-      return '<div class="profile-card" id="prof-sec-room-entry">' +
+      const cardClasses = [
+        'profile-card',
+        pct > 0 ? 'has-room-progress' : '',
+        pct >= 100 ? 'is-room-progress-complete' : ''
+      ].filter(Boolean).join(' ');
+
+      return '<div class="' + cardClasses + '" id="prof-sec-room-entry" data-room-progress="' + pct + '" style="--room-progress: ' + pct + '%;">' +
         '<div class="interests-card-heading-row">' +
           '<div style="font-size: 16px; font-weight: 800; color: var(--text); display: flex; align-items: center; gap: 8px;">' +
             '<span>🏠</span> <span>Rooms</span>' +
           '</div>' +
           '<div style="display: flex; align-items: center; gap: 6px;">' +
-            '<span id="ring-slot-prof-sec-room-entry">' + renderSectionProgressRing(ringSection) + '</span>' +
             '<button type="button" id="profileRoomArrowBtn" class="interests-card-action-btn" onclick="navigateTab(&apos;room&apos;)" aria-label="Open Rooms details">' +
               '<span class="interests-card-chevron" aria-hidden="true">' +
                 '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>' +
@@ -9895,7 +10144,6 @@ export function renderClientAppHtml(): string {
 
     function renderFurnishingRoomCard(selectedIds) {
       const ids = Array.isArray(selectedIds) ? selectedIds : [];
-      const furnSection = calculateRoomCompletion({ furnishings: ids }).sections.furnishing;
       const hasItems = ids.length > 0;
       const actionLabel = hasItems ? 'Edit furnishing' : 'Add furnishing';
 
@@ -9926,7 +10174,6 @@ export function renderClientAppHtml(): string {
             renderSaveStatusSpan('room-sec-furnishing') +
           '</div>' +
           '<div style="display: flex; align-items: center; gap: 10px;">' +
-            '<span id="ring-slot-room-sec-furnishing">' + renderSectionProgressRing(furnSection) + '</span>' +
             '<button type="button" class="interests-card-action-btn" onclick="event.stopPropagation(); openFurnishingSelectionPage()" aria-label="' + actionLabel + '">' +
               actionControlHtml +
             '</button>' +
@@ -11727,7 +11974,7 @@ export function renderClientAppHtml(): string {
       const o = opts || {};
       if (!o.label || o.value === undefined || o.value === null || String(o.value).trim() === '') return '';
       const iconHtml = o.icon
-        ? '<span class="property-row-icon" aria-hidden="true">' + getMatchIconSvg(o.icon) + '</span>'
+        ? '<span class="property-row-icon" data-icon="' + escapeHtml(o.icon) + '" aria-hidden="true">' + getMatchIconSvg(o.icon) + '</span>'
         : '';
       return '<div class="property-row">' +
         '<span class="property-row-left">' +
@@ -11872,7 +12119,7 @@ export function renderClientAppHtml(): string {
     function renderIconChipHtml(iconName, val, label) {
       if (val === undefined || val === null || String(val).trim() === '') return '';
       const tip = label ? (label + ': ' + String(val)) : String(val);
-      return '<span class="match-chip" title="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '">' +
+      return '<span class="match-chip" data-icon="' + escapeHtml(iconName || '') + '" title="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '">' +
         getMatchIconSvg(iconName) +
         '<span>' + escapeHtml(String(val)) + '</span>' +
       '</span>';

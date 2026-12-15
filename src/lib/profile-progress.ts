@@ -451,6 +451,49 @@ export function getRoomMissingRequiredFields(room: any): RoomRequiredFieldStatus
   };
 }
 
+export interface RoomRequiredProgressResult {
+  completedFields: number;
+  totalFields: number;
+  percentage: number;
+}
+
+/**
+ * Calculates completion strictly from required Room fields
+ * (`roomAvailable === true`, `propertyType`, `configuration`, `locationLocality`,
+ * `locationCity`, and at least 2 valid photos), excluding optional fields such as furnishing.
+ * Kept self-contained so `.toString()` can be safely embedded into the browser script.
+ */
+export function calculateRoomRequiredProgress(room: any): RoomRequiredProgressResult {
+  const r = room && typeof room === 'object' ? room : {};
+  function hasText(val: unknown) {
+    return typeof val === 'string' && val.trim().length > 0;
+  }
+
+  let completed = 0;
+  const total = 6;
+  if (r.roomAvailable === true) completed++;
+  if (hasText(r.propertyType)) completed++;
+  if (hasText(r.configuration)) completed++;
+  if (hasText(r.locationLocality)) completed++;
+  if (hasText(r.locationCity)) completed++;
+
+  const photos = Array.isArray(r.photos) ? r.photos : [];
+  let photoCount = 0;
+  for (let i = 0; i < photos.length; i++) {
+    const ph = photos[i];
+    if (ph && hasText(ph.photoUrl)) {
+      photoCount++;
+    }
+  }
+  if (photoCount >= 2) completed++;
+
+  return {
+    completedFields: completed,
+    totalFields: total,
+    percentage: Math.round((completed / total) * 100),
+  };
+}
+
 /**
  * Single source of truth for whether a room listing is live and visible to other users.
  * Requires Room available = Yes (`roomAvailable === true`) and all required fields:
