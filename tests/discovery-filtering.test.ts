@@ -81,8 +81,7 @@ describe('Discover Preference Filtering, Soft Relaxation, Matched Hiding & Demo 
     assert.equal(db.users.size, 20);
     assert.equal(db.userProfiles.size, 20);
     assert.equal(db.lifestyleProfiles.size, 20);
-    assert.equal(db.matches.length, first.matchesCount);
-    assert.equal(db.conversations.length, first.matchesCount);
+    assert.equal(db.conversations.length, first.conversationsCount);
     assert.equal(db.roomListings.size, first.roomsCount);
 
     // Every profile has complete fields required by discovery & filters
@@ -100,8 +99,7 @@ describe('Discover Preference Filtering, Soft Relaxation, Matched Hiding & Demo 
     seedDemoData(db);
     assert.equal(db.users.size, 20);
     assert.equal(db.userProfiles.size, 20);
-    assert.equal(db.matches.length, first.matchesCount);
-    assert.equal(db.conversations.length, first.matchesCount);
+    assert.equal(db.conversations.length, first.conversationsCount);
     assert.equal(db.roomListings.size, first.roomsCount);
   });
 
@@ -225,10 +223,10 @@ describe('Discover Preference Filtering, Soft Relaxation, Matched Hiding & Demo 
     }
   });
 
-  it('hides pre-existing and newly matched profiles from Discover while keeping them in Matches', async () => {
+  it('hides swiped and blocked profiles from Discover while keeping active chats in Chats', async () => {
     seedDemoData(db);
 
-    // Arjun (+919900000001) is pre-matched with Diya (+919900000004) and Siddharth (+919900000005)
+    // Arjun (+919900000001) has seeded conversations with Diya (+919900000004) and Siddharth (+919900000005)
     const arjun = await loginWithDemoPhone('+919900000001');
     const diyaSpec = DEMO_ACCOUNTS.find((a) => a.phone === '+919900000004')!;
     const sidSpec = DEMO_ACCOUNTS.find((a) => a.phone === '+919900000005')!;
@@ -236,61 +234,77 @@ describe('Discover Preference Filtering, Soft Relaxation, Matched Hiding & Demo 
     const arjunFeed = await request('GET', '/api/v1/discovery/feed?maxDistanceKm=all', {
       headers: { Authorization: `Bearer ${arjun.token}` },
     });
-    const arjunMatches = await request('GET', '/api/v1/matches?maxDistanceKm=all', {
+    const arjunChats = await request('GET', '/api/v1/conversations?maxDistanceKm=all', {
       headers: { Authorization: `Bearer ${arjun.token}` },
     });
 
-    assert.equal(arjunMatches.statusCode, 200);
-    assert.equal(arjunMatches.body.matches.length, 2, 'Arjun must see Diya & Siddharth in Matches');
-    assert.ok(arjunMatches.body.matches.some((m: any) => m.matchedUserDisplayName === diyaSpec.displayName));
-    assert.ok(arjunMatches.body.matches.some((m: any) => m.matchedUserDisplayName === sidSpec.displayName));
+    assert.equal(arjunChats.statusCode, 200);
+    assert.equal(arjunChats.body.conversations.length, 2, 'Arjun must see Diya & Siddharth in Chats');
+    assert.ok(arjunChats.body.conversations.some((c: any) => c.participant.displayName === diyaSpec.displayName));
+    assert.ok(arjunChats.body.conversations.some((c: any) => c.participant.displayName === sidSpec.displayName));
 
     assert.equal(
       arjunFeed.body.cards.some((c: any) => c.displayName === diyaSpec.displayName),
       false,
-      'Matched profile Diya must NOT appear in Arjun Discover feed'
+      'Swiped/chat profile Diya must NOT appear in Arjun Discover feed'
     );
     assert.equal(
       arjunFeed.body.cards.some((c: any) => c.displayName === sidSpec.displayName),
       false,
-      'Matched profile Siddharth must NOT appear in Arjun Discover feed'
+      'Swiped/chat profile Siddharth must NOT appear in Arjun Discover feed'
     );
 
-    // Mutual swipe in Discover immediately hides the new match from BOTH Discover feeds
+    // Single LIKE swipe unlocks conversation and hides swiped candidate from actor Discover feed
     const ananya = await loginWithDemoPhone('+919900000002');
     const nishaUser = Array.from(db.userProfiles.values()).find((p) => p.displayName === 'Nisha Rao')!;
-    const nishaLogin = await loginWithDemoPhone('+919900000009');
 
-    // Before match, Nisha appears in Ananya's Discover feed
     const beforeFeed = DiscoveryService.getFeed(ananya.userId);
     assert.ok(beforeFeed.cards.some((c) => c.userId === nishaUser.userId));
 
-    await request('POST', '/api/v1/discovery/swipe', {
+    const swipeRes = await request('POST', '/api/v1/discovery/swipe', {
       headers: { Authorization: `Bearer ${ananya.token}` },
       body: { candidateUserId: nishaUser.userId, action: 'LIKE', clientMutationId: 'c1' },
     });
-    const swipeBack = await request('POST', '/api/v1/discovery/swipe', {
-      headers: { Authorization: `Bearer ${nishaLogin.token}` },
-      body: { candidateUserId: ananya.userId, action: 'LIKE', clientMutationId: 'c2' },
-    });
-    assert.equal(swipeBack.body.isMutualMatch, true);
+    assert.equal(swipeRes.statusCode, 200);
+    assert.ok(swipeRes.body.conversationId);
 
     const ananyaAfter = DiscoveryService.getFeed(ananya.userId);
-    const nishaAfter = DiscoveryService.getFeed(nishaUser.userId);
     assert.equal(
       ananyaAfter.cards.some((c) => c.userId === nishaUser.userId),
       false,
-      'Newly matched Nisha must disappear from Ananya Discover feed'
-    );
-    assert.equal(
-      nishaAfter.cards.some((c) => c.userId === ananya.userId),
-      false,
-      'Newly matched Ananya must disappear from Nisha Discover feed'
+      'Swiped Nisha must disappear from Ananya Discover feed'
     );
 
-    // Client HTML exposes prefMaxAgeGap filter row in Match Preferences
+    // Blocking a user hides them from both feed and chats, and unblocking restores feed visibility (if unswiped) or chat
+    const blockRes = await request('POST', '/api/v1/safety/blocks', {
+      headers: { Authorization: `Bearer ${ananya.token}` },
+      body: { targetUserId: nishaUser.userId },
+    });
+    assert.equal(blockRes.statusCode, 201);
+    const chatsWhileBlocked = await request('GET', '/api/v1/conversations?maxDistanceKm=all', {
+      headers: { Authorization: `Bearer ${ananya.token}` },
+    });
+    assert.equal(
+      chatsWhileBlocked.body.conversations.some((c: any) => c.participant.id === nishaUser.userId),
+      false,
+      'Blocked user must be hidden from Chats'
+    );
+
+    await request('DELETE', `/api/v1/safety/blocks/${nishaUser.userId}`, {
+      headers: { Authorization: `Bearer ${ananya.token}` },
+    });
+    const chatsAfterUnblock = await request('GET', '/api/v1/conversations?maxDistanceKm=all', {
+      headers: { Authorization: `Bearer ${ananya.token}` },
+    });
+    assert.equal(
+      chatsAfterUnblock.body.conversations.some((c: any) => c.participant.id === nishaUser.userId),
+      true,
+      'Unblocked user conversation must reappear in Chats'
+    );
+
+    // Client HTML exposes prefMaxAgeGap filter row in Preferences
     const html = renderClientAppHtml();
-    assert.ok(html.includes('prefMaxAgeGap'), 'Match Preferences UI must include Age Difference filter');
+    assert.ok(html.includes('prefMaxAgeGap'), 'Preferences UI must include Age Difference filter');
   });
 });
 

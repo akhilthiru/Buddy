@@ -66,20 +66,8 @@ export interface DbDiscoverySwipe {
   createdAt: Date;
 }
 
-export interface DbMatch {
-  id: string;
-  user1Id: string;
-  user2Id: string;
-  compatibilityScore: number;
-  status: 'ACTIVE' | 'UNMATCHED';
-  matchedAt: Date;
-  unmatchedAt?: Date;
-  updatedAt: Date;
-}
-
 export interface DbConversation {
   id: string;
-  matchId: string;
   user1Id: string;
   user2Id: string;
   status: 'ACTIVE' | 'ARCHIVED' | 'TERMINATED';
@@ -185,7 +173,6 @@ export class InMemoryDb {
   lifestyleProfiles = new Map<string, LifestyleProfile>(); // keyed by userId
   userPreferences = new Map<string, UserPreferences>(); // keyed by userId
   discoverySwipes: DbDiscoverySwipe[] = [];
-  matches: DbMatch[] = [];
   conversations: DbConversation[] = [];
   messages: DbMessage[] = [];
   roomListings = new Map<string, DbRoomListing>(); // keyed by userId
@@ -207,7 +194,6 @@ export class InMemoryDb {
     this.lifestyleProfiles.clear();
     this.userPreferences.clear();
     this.discoverySwipes = [];
-    this.matches = [];
     this.conversations = [];
     this.messages = [];
     this.roomListings.clear();

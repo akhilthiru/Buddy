@@ -452,28 +452,25 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
     assert.equal(savedBody.room.noticePeriodValue, 30);
     assert.equal(savedBody.room.noticePeriodUnit, 'DAYS');
 
-    // Mutual swipe to create Match
-    await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${host.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ candidateUserId: seeker.userId, action: 'LIKE' }),
-    });
-    const swipe2 = await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
+    // Single LIKE swipe directly creates conversation (no mutual match required)
+    const swipe1 = await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${seeker.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ candidateUserId: host.userId, action: 'LIKE' }),
     });
-    assert.equal(swipe2.status, 200);
+    assert.equal(swipe1.status, 200);
+    const swipe1Body = (await swipe1.json()) as any;
+    assert.ok(swipe1Body.conversationId);
 
-    // Fetch matches before room is live (roomAvailable=false, 0 photos) -> room details MUST be blocked for others
-    const nonLiveMatchesRes = await fetch(`${baseUrl}/api/v1/matches`, {
+    // Fetch conversations before room is live (roomAvailable=false, 0 photos) -> room details MUST be blocked for others
+    const nonLiveConvsRes = await fetch(`${baseUrl}/api/v1/conversations`, {
       headers: { Authorization: `Bearer ${seeker.token}` },
     });
-    assert.equal(nonLiveMatchesRes.status, 200);
-    const nonLiveMatchesBody = (await nonLiveMatchesRes.json()) as any;
-    assert.equal(nonLiveMatchesBody.matches.length, 1);
-    assert.equal(nonLiveMatchesBody.matches[0].hasRoom, false, 'Matches API must NOT mark non-live room as hasRoom');
-    assert.equal(nonLiveMatchesBody.matches[0].roomListing, undefined, 'Matches API must block roomListing when room is not live');
+    assert.equal(nonLiveConvsRes.status, 200);
+    const nonLiveConvsBody = (await nonLiveConvsRes.json()) as any;
+    assert.equal(nonLiveConvsBody.conversations.length, 1);
+    assert.equal(nonLiveConvsBody.conversations[0].hasRoom, false, 'Conversations API must NOT mark non-live room as hasRoom');
+    assert.equal(nonLiveConvsBody.conversations[0].roomListing, undefined, 'Conversations API must block roomListing when room is not live');
 
     const blockedRoomFetch = await fetch(`${baseUrl}/api/v1/rooms/${savedBody.room.id}`, {
       headers: { Authorization: `Bearer ${seeker.token}` },
@@ -499,36 +496,36 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
     assert.equal(goLiveBody.hasRoom, true);
     assert.equal(goLiveBody.isLive, true);
 
-    // Fetch matches for seeker now that room is live
-    const matchesRes = await fetch(`${baseUrl}/api/v1/matches`, {
+    // Fetch conversations for seeker now that room is live
+    const convsRes = await fetch(`${baseUrl}/api/v1/conversations`, {
       headers: { Authorization: `Bearer ${seeker.token}` },
     });
-    assert.equal(matchesRes.status, 200);
-    const matchesBody = (await matchesRes.json()) as any;
-    assert.equal(matchesBody.matches.length, 1);
-    const matchItem = matchesBody.matches[0];
-    assert.equal(matchItem.hasRoom, true);
-    assert.equal(matchItem.roomListing.roomAvailable, true);
-    assert.equal(matchItem.roomListing.propertyType, 'APARTMENT');
-    assert.equal(matchItem.roomListing.configuration, '2_BHK');
-    assert.equal(matchItem.roomListing.locationLocality, 'Kazhakkoottam');
-    assert.equal(matchItem.roomListing.locationCity, 'Thiruvananthapuram');
-    assert.equal(matchItem.roomListing.maxOccupants, 3);
-    assert.equal(matchItem.roomListing.bedsAvailable, 2);
-    assert.equal(matchItem.roomListing.monthlyRent, 8500);
-    assert.equal(matchItem.roomListing.maintenanceCharges, 1200);
-    assert.equal(matchItem.roomListing.utilityBilling, 'SHARED');
-    assert.equal(matchItem.roomListing.minimumStayMonths, 6);
-    assert.equal(matchItem.roomListing.petsAllowed, false);
-    assert.equal(matchItem.roomListing.entryTimeType, 'CURFEW');
-    assert.equal(matchItem.roomListing.entryCurfewTime, '22:30');
-    assert.equal(matchItem.roomListing.visitorsPolicy, 'DAY_ONLY');
-    assert.equal(matchItem.roomListing.substancePolicy, 'NOT_ALLOWED');
-    assert.equal(matchItem.roomListing.cookingAllowed, true);
-    assert.equal(matchItem.roomListing.parking, 'BOTH');
-    assert.equal(matchItem.roomListing.roomType, undefined);
-    assert.equal(matchItem.roomListing.singleBedPerUser, undefined);
-    assert.equal(matchItem.roomListing.singleRoomPerUser, undefined);
+    assert.equal(convsRes.status, 200);
+    const convsBody = (await convsRes.json()) as any;
+    assert.equal(convsBody.conversations.length, 1);
+    const convItem = convsBody.conversations[0];
+    assert.equal(convItem.hasRoom, true);
+    assert.equal(convItem.roomListing.roomAvailable, true);
+    assert.equal(convItem.roomListing.propertyType, 'APARTMENT');
+    assert.equal(convItem.roomListing.configuration, '2_BHK');
+    assert.equal(convItem.roomListing.locationLocality, 'Kazhakkoottam');
+    assert.equal(convItem.roomListing.locationCity, 'Thiruvananthapuram');
+    assert.equal(convItem.roomListing.maxOccupants, 3);
+    assert.equal(convItem.roomListing.bedsAvailable, 2);
+    assert.equal(convItem.roomListing.monthlyRent, 8500);
+    assert.equal(convItem.roomListing.maintenanceCharges, 1200);
+    assert.equal(convItem.roomListing.utilityBilling, 'SHARED');
+    assert.equal(convItem.roomListing.minimumStayMonths, 6);
+    assert.equal(convItem.roomListing.petsAllowed, false);
+    assert.equal(convItem.roomListing.entryTimeType, 'CURFEW');
+    assert.equal(convItem.roomListing.entryCurfewTime, '22:30');
+    assert.equal(convItem.roomListing.visitorsPolicy, 'DAY_ONLY');
+    assert.equal(convItem.roomListing.substancePolicy, 'NOT_ALLOWED');
+    assert.equal(convItem.roomListing.cookingAllowed, true);
+    assert.equal(convItem.roomListing.parking, 'BOTH');
+    assert.equal(convItem.roomListing.roomType, undefined);
+    assert.equal(convItem.roomListing.singleBedPerUser, undefined);
+    assert.equal(convItem.roomListing.singleRoomPerUser, undefined);
 
     // Verify Match UI toggles between Profile (lifestyle only) and Room (property only)
     const scriptRegex = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
@@ -575,23 +572,20 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
     };
 
     const sampleConversation = {
-      id: matchItem.conversationId,
-      matchId: matchItem.id,
+      ...convItem,
       status: 'ACTIVE',
-      matchedAt: matchItem.matchedAt,
       lastMessageAt: '2026-12-08T08:00:00Z',
       lastMessage: {
         id: 'm1',
-        conversationId: matchItem.conversationId,
-        senderId: host.userId,
+        conversationId: convItem.id,
+        senderUserId: host.userId,
         content: 'See you at Kazhakkoottam!',
         status: 'DELIVERED',
         createdAt: '2026-12-08T08:00:00Z',
       },
       unreadCount: 2,
       participant: {
-        id: host.userId,
-        displayName: 'Anjali Menon',
+        ...convItem.participant,
         avatarUrl: 'https://example.com/photos/anjali.jpg',
         isOnline: true,
       },
@@ -599,7 +593,7 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
 
     const sandbox: Record<string, any> = {
       URLSearchParams,
-      location: { search: '', pathname: '/matches', origin: 'http://localhost', protocol: 'http:', host: 'localhost' },
+      location: { search: '', pathname: '/chats', origin: 'http://localhost', protocol: 'http:', host: 'localhost' },
       history: { pushState: () => {}, replaceState: () => {} },
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -645,16 +639,13 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
           return {
             ok: true,
             status: 200,
-            json: async () => ({ conversations: sandbox.__testConversations || [sampleConversation] }),
+            json: async () => ({ conversations: sandbox.__testConversations || [sampleConversation], totalCount: 1 }),
           };
         }
         if (typeof url === 'string' && url.includes('/messages')) {
           return { ok: true, status: 200, json: async () => ({ messages: [] }) };
         }
-        if (url === '/api/v1/matches') {
-          return { ok: true, status: 200, json: async () => ({ matches: sandbox.__testMatches || [matchItem], totalCount: 1 }) };
-        }
-        return { ok: true, status: 200, json: async () => ({ cards: [], matches: [] }) };
+        return { ok: true, status: 200, json: async () => ({ cards: [], conversations: [] }) };
       },
       alert: () => {},
       confirm: () => true,
@@ -674,9 +665,9 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
     vm.runInContext(scriptMatch[1], sandbox);
 
     await sandbox.quickLoginPersona('rahul');
-    await sandbox.loadMatches();
+    await sandbox.loadConversations();
 
-    const desktopGrid = makeEl('desktopMatchGrid');
+    const desktopGrid = makeEl('desktopChatGrid');
     const mobileList = makeEl('mobileConvList');
 
     // Chat list renders ONLY minimal profile list items (avatar, name, last message, timestamp, unread count)
@@ -749,15 +740,15 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
     assert.equal(partnerModalBody.innerHTML.includes('₹8500/mo'), false, 'Returned profile view must not show room rent');
 
     // When room is NOT live, toggling to room view must not render room view or home icon
-    const nonLiveRoom = { ...matchItem.roomListing, roomAvailable: false };
-    const nonLiveMatch = {
-      ...matchItem,
+    const nonLiveRoom = { ...convItem.roomListing, roomAvailable: false };
+    const nonLiveConv = {
+      ...sampleConversation,
       hasRoom: false,
       roomListing: nonLiveRoom,
-      candidate: matchItem.candidate ? { ...matchItem.candidate, hasRoom: false, roomListing: nonLiveRoom } : undefined,
+      candidate: convItem.candidate ? { ...convItem.candidate, hasRoom: false, roomListing: nonLiveRoom } : undefined,
     };
-    sandbox.__testMatches = [nonLiveMatch];
-    await sandbox.loadMatches();
+    sandbox.__testConversations = [nonLiveConv];
+    await sandbox.loadConversations();
     await sandbox.viewPartnerProfileById(host.userId);
     sandbox.togglePartnerModalRoomView();
     assert.equal(partnerModalBody.innerHTML.includes('aria-label="View room"'), false, 'Non-live room must hide home icon in partner profile');
@@ -1234,7 +1225,7 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
         if (url.startsWith('/api/v1/discovery/feed')) {
           return { ok: true, status: 200, json: async () => ({ cards: [arjunCard, vikramCard], hasMore: false }) };
         }
-        return { ok: true, status: 200, json: async () => ({ isMutualMatch: false, matches: [] }) };
+        return { ok: true, status: 200, json: async () => ({ conversationId: 'conv-1', conversations: [] }) };
       },
       alert: () => {},
       confirm: () => true,
@@ -1394,7 +1385,7 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
       removeEventListener: () => {},
       setTimeout: () => 0,
       clearTimeout: () => {},
-      fetch: async () => ({ ok: true, status: 200, json: async () => ({ cards: [], matches: [] }) }),
+      fetch: async () => ({ ok: true, status: 200, json: async () => ({ cards: [], conversations: [] }) }),
       alert: () => {},
       confirm: () => true,
       document: {

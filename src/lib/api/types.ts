@@ -366,8 +366,6 @@ export interface SwipeRequest {
 
 export interface SwipeResponse {
   success: boolean;
-  isMutualMatch: boolean;
-  match?: MatchItem;
   conversationId?: string | null;
 }
 
@@ -382,30 +380,6 @@ export interface CandidateDetailResponse {
   lifestyle: LifestyleProfileResponse;
   compatibility: CompatibilityBreakdownResponse;
   roomListing?: RoomListingResponse;
-}
-
-// ============================================================================
-// MATCHES & MESSAGING MODELS
-// ============================================================================
-
-export interface MatchItem {
-  id: string;
-  matchedUserId: string;
-  matchedUserDisplayName: string;
-  matchedUserAvatarUrl: string;
-  compatibilityScore: number;
-  matchedAt: string;
-  conversationId: string;
-  modality?: DiscoveryModalityEnum;
-  collegeOrCompany?: string;
-  suburb?: TrivandrumSuburbEnum;
-  hasRoom?: boolean;
-  roomListing?: RoomListingResponse;
-}
-
-export interface MatchesListResponse {
-  matches: MatchItem[];
-  totalCount: number;
 }
 
 export interface ChatMessageItem {
@@ -429,7 +403,6 @@ export interface ConversationParticipant {
 
 export interface ConversationItem {
   id: string;
-  matchId: string;
   participant: ConversationParticipant;
   lastMessage?: ChatMessageItem;
   status: ConversationStatusEnum;

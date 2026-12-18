@@ -16,8 +16,8 @@ import type {
   SwipeRequest,
   SwipeResponse,
   RewindResponse,
-  MatchesListResponse,
   ConversationsListResponse,
+  ConversationItem,
   MessageHistoryResponse,
   ChatMessageItem,
   CreateRoomListingRequest,
@@ -34,7 +34,6 @@ import {
   MOCK_DISCOVERY_CARDS,
   MOCK_CANDIDATE_ADARSH,
   MOCK_ADARSH_DETAIL,
-  MOCK_MATCHES,
   MOCK_CONVERSATIONS,
   MOCK_MESSAGES_CONV_001,
 } from './mock-data.ts';
@@ -350,23 +349,10 @@ class BuddyApiClient {
         body: JSON.stringify(req),
       },
       () => {
-        const isMatch = req.action === 'LIKE' || req.action === 'SUPERLIKE';
+        const isPositive = req.action === 'LIKE' || req.action === 'SUPERLIKE';
         return {
           success: true,
-          isMutualMatch: isMatch,
-          conversationId: isMatch ? 'conv-001' : null,
-          match: isMatch
-            ? {
-                id: 'match-' + Date.now(),
-                matchedUserId: req.candidateUserId,
-                matchedUserDisplayName: 'Adarsh Nair',
-                matchedUserAvatarUrl:
-                  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-                compatibilityScore: 94,
-                matchedAt: new Date().toISOString(),
-                conversationId: 'conv-001',
-              }
-            : undefined,
+          conversationId: isPositive ? 'conv-001' : null,
         };
       }
     );
@@ -385,23 +371,25 @@ class BuddyApiClient {
   }
 
   // ==========================================================================
-  // MATCHES & MESSAGING
+  // CONVERSATIONS & MESSAGING
   // ==========================================================================
 
-  public async getMatches(): Promise<MatchesListResponse> {
-    return this.request<MatchesListResponse>(
-      '/matches',
-      { method: 'GET' },
+  public async createConversation(targetUserId: string): Promise<{ conversation: ConversationItem }> {
+    return this.request<{ conversation: ConversationItem }>(
+      '/conversations',
+      {
+        method: 'POST',
+        body: JSON.stringify({ targetUserId }),
+      },
       () => ({
-        matches: MOCK_MATCHES,
-        totalCount: MOCK_MATCHES.length,
+        conversation: MOCK_CONVERSATIONS[0],
       })
     );
   }
 
   public async getConversations(): Promise<ConversationsListResponse> {
     return this.request<ConversationsListResponse>(
-      '/messages/conversations',
+      '/conversations',
       { method: 'GET' },
       () => ({
         conversations: MOCK_CONVERSATIONS,
@@ -489,7 +477,7 @@ class BuddyApiClient {
 
   public async blockUser(req: BlockUserRequest): Promise<GenericSuccessResponse> {
     return this.request<GenericSuccessResponse>(
-      '/safety/block',
+      '/safety/blocks',
       {
         method: 'POST',
         body: JSON.stringify(req),
@@ -497,6 +485,17 @@ class BuddyApiClient {
       () => ({
         success: true,
         message: 'User has been blocked. You will not see each other in discovery or chat.',
+      })
+    );
+  }
+
+  public async unblockUser(targetUserId: string): Promise<GenericSuccessResponse> {
+    return this.request<GenericSuccessResponse>(
+      `/safety/blocks/${encodeURIComponent(targetUserId)}`,
+      { method: 'DELETE' },
+      () => ({
+        success: true,
+        message: 'User has been unblocked.',
       })
     );
   }

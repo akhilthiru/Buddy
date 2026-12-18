@@ -233,7 +233,8 @@ describe('Buddy Access Control & Match Interaction Permissions Matrix', () => {
         body: { candidateUserId: completeCandidateUserId, action: 'PASS' },
       });
       assert.strictEqual(resPass.statusCode, 200);
-      assert.strictEqual(resPass.body.isMutualMatch, false);
+      assert.strictEqual(resPass.body.success, true);
+      assert.strictEqual(resPass.body.conversationId, undefined);
     });
 
     it('CRIT-06: User missing any of the 4 required Express Interest fields CANNOT swipe right (LIKE returns 403)', async () => {
@@ -243,7 +244,7 @@ describe('Buddy Access Control & Match Interaction Permissions Matrix', () => {
       });
       assert.strictEqual(resLike.statusCode, 403);
       assert.strictEqual(resLike.body.title, 'Registration Incomplete');
-      assert.ok(resLike.body.detail.includes('Complete your basic details to match and chat.'));
+      assert.ok(resLike.body.detail.includes('Complete your basic details to connect and chat.'));
       assert.ok(resLike.body.detail.includes('photo'));
     });
 
@@ -251,13 +252,11 @@ describe('Buddy Access Control & Match Interaction Permissions Matrix', () => {
       // Create a test conversation directly in DB for test verification
       db.conversations.push({
         id: 'test-conv-incomplete',
-        matchId: 'dummy-match',
         user1Id: incompleteUserId,
         user2Id: completeCandidateUserId,
         status: 'ACTIVE',
         lastMessageAt: new Date(),
         createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       const resMsg = await request('POST', '/api/v1/conversations/test-conv-incomplete/messages', {
@@ -266,7 +265,7 @@ describe('Buddy Access Control & Match Interaction Permissions Matrix', () => {
       });
       assert.strictEqual(resMsg.statusCode, 403);
       assert.strictEqual(resMsg.body.title, 'Registration Incomplete');
-      assert.ok(resMsg.body.detail.includes('Complete your basic details to match and chat.'));
+      assert.ok(resMsg.body.detail.includes('Complete your basic details to connect and chat.'));
     });
 
     // ==========================================
@@ -295,7 +294,7 @@ describe('Buddy Access Control & Match Interaction Permissions Matrix', () => {
         body: { candidateUserId: completeCandidateUserId, action: 'LIKE' },
       });
       assert.strictEqual(resLike.statusCode, 200);
-      assert.strictEqual(typeof resLike.body.isMutualMatch, 'boolean');
+      assert.ok(typeof resLike.body.conversationId === 'string');
 
       // Now Message sending MUST succeed!
       const resMsg = await request('POST', '/api/v1/conversations/test-conv-incomplete/messages', {

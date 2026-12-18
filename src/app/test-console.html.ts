@@ -194,7 +194,7 @@ export function renderTestConsoleHtml(): string {
         <button class="tab-btn" onclick="showTab('tab-profile')">2. Profile & Modality</button>
         <button class="tab-btn" onclick="showTab('tab-lifestyle')">3. Lifestyle & Scoring</button>
         <button class="tab-btn" onclick="showTab('tab-feed')">4. Discovery & Swiping</button>
-        <button class="tab-btn" onclick="showTab('tab-chat')">5. Matches & Chat (Filter)</button>
+        <button class="tab-btn" onclick="showTab('tab-chat')">5. Direct Chat (Filter)</button>
         <button class="tab-btn" onclick="showTab('tab-rooms')">6. Room Listings</button>
         <button class="tab-btn" onclick="showTab('tab-safety')">7. Safety & Quarantine</button>
         <button class="tab-btn" onclick="showTab('tab-ai')">8. Assistive AI</button>
@@ -349,7 +349,7 @@ export function renderTestConsoleHtml(): string {
             </button>
           </div>
           <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">
-            Candidates are compatibility-ranked by the deterministic 7-vector engine. Swipe LIKE to trigger mutual matching!
+            Candidates are compatibility-ranked by the deterministic 7-vector engine. Swipe LIKE to unlock chat immediately!
           </p>
 
           <div id="feedContainer" class="feed-grid">
@@ -364,25 +364,24 @@ export function renderTestConsoleHtml(): string {
         </div>
       </div>
 
-      <!-- TAB 5: MATCHES & CHAT (WITH CONTENT FILTER) -->
+      <!-- TAB 5: DIRECT CHAT (WITH CONTENT FILTER) -->
       <div id="tab-chat" class="tab-pane">
         <div class="card">
-          <div class="card-title">Double Opt-In Matches & Real-Time Messaging (FR-19, FR-21, FR-23)</div>
+          <div class="card-title">Direct Messaging & Real-Time Content Filter (FR-21, FR-23)</div>
           <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">
-            Chat is unlocked strictly upon double opt-in mutual match. The real-time ContentFilter intercepts phone numbers, emails, and UPI IDs.
+            Chat is available immediately after swiping LIKE or via direct conversation creation. The real-time ContentFilter intercepts phone numbers, emails, and UPI IDs.
           </p>
           <div class="btn-group" style="margin-bottom: 16px;">
-            <button class="btn btn-outline" onclick="apiGetMatches()">Refresh Matches (/matches)</button>
             <button class="btn btn-outline" onclick="apiGetConversations()">Refresh Conversations (/conversations)</button>
           </div>
 
-          <div id="matchesListBox" style="margin-bottom: 16px; font-size: 13px;">
-            No matches loaded yet.
+          <div id="conversationsListBox" style="margin-bottom: 16px; font-size: 13px;">
+            No conversations loaded yet.
           </div>
 
           <div class="form-group">
             <label>Active Conversation ID</label>
-            <input type="text" id="chatConvId" placeholder="conv_xxx (paste or click a match above)">
+            <input type="text" id="chatConvId" placeholder="conv_xxx (paste or click a conversation above)">
           </div>
 
           <div class="form-group">
@@ -470,6 +469,8 @@ export function renderTestConsoleHtml(): string {
               🚨 Submit 2 Reports (Trigger Auto-Quarantine)
             </button>
             <button class="btn btn-secondary" onclick="apiBlockUser()">Block User (/safety/blocks)</button>
+            <button class="btn btn-outline" onclick="apiUnblockUser()">Unblock User (DELETE /safety/blocks)</button>
+            <button class="btn btn-outline" onclick="apiListBlockedUsers()">List Blocked (GET /safety/blocks)</button>
           </div>
         </div>
       </div>
@@ -757,10 +758,10 @@ export function renderTestConsoleHtml(): string {
         method: 'POST',
         body: JSON.stringify({ targetUserId, action })
       });
-      if (data && data.isMatch) {
-        alert('🎉 IT\\'S A MUTUAL MATCH! You matched with ' + targetUserId + '! Chat has been unlocked.');
+      if (data && data.conversationId) {
+        alert('💬 Chat unlocked with ' + targetUserId + '!');
         showTab('tab-chat');
-        apiGetMatches();
+        apiGetConversations();
       } else {
         apiGetFeed();
       }
@@ -771,26 +772,21 @@ export function renderTestConsoleHtml(): string {
       apiGetFeed();
     }
 
-    async function apiGetMatches() {
-      const { data } = await req('/api/v1/matches');
-      const box = document.getElementById('matchesListBox');
-      if (!data || !data.matches || data.matches.length === 0) {
-        box.innerHTML = '<em>No mutual matches found yet. Try swiping LIKE on candidates!</em>';
-        return;
-      }
-      box.innerHTML = '<strong>Active Matches:</strong><br>' + data.matches.map(m => 
-        '<div style="padding: 6px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">' +
-          '<span>' + m.candidate.displayName + ' (' + m.compatibilityScore + '% Match)</span>' +
-          '<button class="btn btn-outline" style="padding: 2px 8px; font-size: 11px;" onclick="selectConversation(\\'' + (m.conversationId || '') + '\\')">Open Chat</button>' +
-        '</div>'
-      ).join('');
-    }
-
     async function apiGetConversations() {
       const { data } = await req('/api/v1/conversations');
-      if (data && data.conversations && data.conversations.length > 0) {
-        selectConversation(data.conversations[0].id);
+      const box = document.getElementById('conversationsListBox');
+      const list = data && data.conversations ? data.conversations : [];
+      if (list.length === 0) {
+        box.innerHTML = '<em>No conversations yet. Swipe LIKE on a candidate or create one directly!</em>';
+        return;
       }
+      box.innerHTML = '<strong>Active Conversations:</strong><br>' + list.map(c =>
+        '<div style="padding: 6px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">' +
+          '<span>' + ((c.participant && c.participant.displayName) || 'Buddy User') + '</span>' +
+          '<button class="btn btn-outline" style="padding: 2px 8px; font-size: 11px;" onclick="selectConversation(\\'' + (c.id || '') + '\\')">Open Chat</button>' +
+        '</div>'
+      ).join('');
+      selectConversation(list[0].id);
     }
 
     function selectConversation(id) {
@@ -879,6 +875,17 @@ export function renderTestConsoleHtml(): string {
         method: 'POST',
         body: JSON.stringify({ blockedUserId: targetId, reason: 'Personal preference' })
       });
+    }
+
+    async function apiUnblockUser() {
+      const targetId = document.getElementById('safetyTargetId').value;
+      await req('/api/v1/safety/blocks/' + encodeURIComponent(targetId), {
+        method: 'DELETE'
+      });
+    }
+
+    async function apiListBlockedUsers() {
+      await req('/api/v1/safety/blocks');
     }
 
     async function apiGetAiExplanation() {

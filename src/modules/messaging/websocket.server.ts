@@ -7,6 +7,7 @@ import { postgresStore } from '../../database/postgres-store.ts';
 import { JwtUtil } from '../../common/utils/jwt.ts';
 import { wsGateway, type WsClient } from './websocket.gateway.ts';
 import { MessagingService } from './messaging.service.ts';
+import { SafetyService } from '../safety/safety.service.ts';
 
 function notifyPartnersPresence(userId: string, online: boolean): void {
   const userConvs = db.conversations.filter(
@@ -14,6 +15,7 @@ function notifyPartnersPresence(userId: string, online: boolean): void {
   );
   for (const conv of userConvs) {
     const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
+    if (SafetyService.isBlockedBetween(userId, partnerId)) continue;
     wsGateway.sendToUser(partnerId, 'PRESENCE', {
       conversationId: conv.id,
       userId,
@@ -126,6 +128,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             if (!conv || conv.status !== 'ACTIVE') return;
             if (conv.user1Id !== userId && conv.user2Id !== userId) return;
             const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
+            if (SafetyService.isBlockedBetween(userId, partnerId)) return;
             wsGateway.sendToUser(partnerId, 'TYPING', {
               conversationId: convId,
               userId,

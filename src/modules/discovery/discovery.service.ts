@@ -3,9 +3,12 @@ import { db } from '../../database/in-memory-db.ts';
 import { ScoringEngine } from '../matching/scoring.engine.ts';
 import { PreferencesService } from '../preferences/preferences.service.ts';
 import { LocationService, type ProfileLocationRecord } from '../locations/location.service.ts';
+import { MessagingService } from '../messaging/messaging.service.ts';
+import { SafetyService } from '../safety/safety.service.ts';
 import { isRoomLive, getMissingBasicFields } from '../../lib/profile-progress.ts';
 import {
   BadRequestError,
+  ForbiddenError,
   NotFoundError,
   RateLimitError,
   RegistrationIncompleteError,
@@ -210,7 +213,7 @@ export class DiscoveryService {
   }
 
   /**
-   * Lists active profiles excluding self, matched partners, and blocked users.
+   * Lists active profiles excluding self, already-swiped profiles, and blocked users.
    * Enforces hard filters (gender, distance) strictly; applies soft preferences with step-by-step
    * relaxation when strict matches are empty; ranks candidates matching more preferences higher.
    */
@@ -255,13 +258,12 @@ export class DiscoveryService {
     const effectivePrefGender =
       viewerPref?.preferredGender || userProfile?.preferredGender || 'ANY';
 
-    const matchedPartnerIds = new Set<string>();
+    const swipedTargetIds = new Set<string>();
     const blockedUserIds = new Set<string>();
     if (userId) {
-      for (const m of db.matches) {
-        if (m.status === 'ACTIVE') {
-          if (m.user1Id === userId) matchedPartnerIds.add(m.user2Id);
-          else if (m.user2Id === userId) matchedPartnerIds.add(m.user1Id);
+      for (const s of db.discoverySwipes) {
+        if (s.actorUserId === userId) {
+          swipedTargetIds.add(s.targetUserId);
         }
       }
       for (const b of db.userBlocks) {
@@ -289,7 +291,7 @@ export class DiscoveryService {
 
     for (const [candidateId, fullCandProfile] of db.userProfiles.entries()) {
       if (userId && candidateId === userId) continue;
-      if (matchedPartnerIds.has(candidateId) || blockedUserIds.has(candidateId)) continue;
+      if (swipedTargetIds.has(candidateId) || blockedUserIds.has(candidateId)) continue;
       const candUser = db.users.get(candidateId);
       if (candUser && candUser.status !== 'ACTIVE') continue;
 
@@ -516,7 +518,7 @@ export class DiscoveryService {
   }
 
   /**
-   * Records swipe decision and checks for mutual match.
+   * Records swipe decision and immediately unlocks/creates a conversation on LIKE or SUPERLIKE.
    */
   static swipe(
     actorUserId: string,
@@ -532,13 +534,17 @@ export class DiscoveryService {
       throw new NotFoundError('Candidate is no longer active on Buddy');
     }
 
+    if (SafetyService.isBlockedBetween(actorUserId, candidateUserId)) {
+      throw new ForbiddenError('Cannot interact with a blocked user');
+    }
+
     // Access control: expressing positive interest requires ONLY Name, Gender, Profile Photo, and Living Modality
     if (action === 'LIKE' || action === 'SUPERLIKE') {
       const actorProfile = db.userProfiles.get(actorUserId);
       const missingFields = getMissingBasicFields(actorProfile);
       if (missingFields.length > 0) {
         throw new RegistrationIncompleteError(
-          `Complete your basic details to match and chat. Missing: ${missingFields.join(', ')}`,
+          `Complete your basic details to connect and chat. Missing: ${missingFields.join(', ')}`,
           missingFields.map((name) => ({ name, reason: 'Required' }))
         );
       }
@@ -570,99 +576,16 @@ export class DiscoveryService {
       });
     }
 
-    // Mutual match check
+    // Immediately create or return conversation on LIKE / SUPERLIKE (no mutual match required)
     if (action === 'LIKE' || action === 'SUPERLIKE') {
-      const reciprocalSwipe = db.discoverySwipes.find(
-        (s) =>
-          s.actorUserId === candidateUserId &&
-          s.targetUserId === actorUserId &&
-          (s.action === 'LIKE' || s.action === 'SUPERLIKE')
-      );
-
-      if (reciprocalSwipe) {
-        // Canonical ordering: user1_id < user2_id
-        const [user1Id, user2Id] =
-          actorUserId < candidateUserId
-            ? [actorUserId, candidateUserId]
-            : [candidateUserId, actorUserId];
-
-        let match = db.matches.find((m) => m.user1Id === user1Id && m.user2Id === user2Id);
-
-        if (!match) {
-          // Calculate score when both users have lifestyle profiles; default to 85 otherwise (e.g. minimal basic-only profile)
-          const u1Profile = db.userProfiles.get(user1Id)!;
-          const u1Life = db.lifestyleProfiles.get(user1Id);
-          const u2Profile = db.userProfiles.get(user2Id)!;
-          const u2Life = db.lifestyleProfiles.get(user2Id);
-
-          let compatibilityScore = 85;
-          if (u1Profile && u2Profile && u1Life && u2Life) {
-            compatibilityScore = ScoringEngine.calculateCompatibility(
-              {
-                userId: user1Id,
-                displayName: u1Profile.displayName,
-                gender: u1Profile.gender,
-                preferredGender: u1Profile.preferredGender,
-                modality: u1Profile.modality,
-                minBudget: u1Profile.minBudget,
-                maxBudget: u1Profile.maxBudget,
-              },
-              u1Life,
-              {
-                userId: user2Id,
-                displayName: u2Profile.displayName,
-                gender: u2Profile.gender,
-                preferredGender: u2Profile.preferredGender,
-                modality: u2Profile.modality,
-                minBudget: u2Profile.minBudget,
-                maxBudget: u2Profile.maxBudget,
-              },
-              u2Life
-            ).overallScore;
-          }
-
-          match = {
-            id: crypto.randomUUID(),
-            user1Id,
-            user2Id,
-            compatibilityScore,
-            status: 'ACTIVE',
-            matchedAt: new Date(),
-            updatedAt: new Date(),
-          };
-          db.matches.push(match);
-
-          // Create conversation
-          const conversation = {
-            id: crypto.randomUUID(),
-            matchId: match.id,
-            user1Id,
-            user2Id,
-            status: 'ACTIVE' as const,
-            lastMessageAt: new Date(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          };
-          db.conversations.push(conversation);
-
-          return {
-            isMutualMatch: true,
-            matchId: match.id,
-            conversationId: conversation.id,
-          };
-        } else {
-          match.status = 'ACTIVE';
-          const conv = db.conversations.find((c) => c.matchId === match!.id);
-          return {
-            isMutualMatch: true,
-            matchId: match.id,
-            conversationId: conv ? conv.id : undefined,
-          };
-        }
-      }
+      const conversation = MessagingService.createOrGetConversation(actorUserId, candidateUserId);
+      return {
+        success: true,
+        conversationId: conversation.id,
+      };
     }
 
-    return { isMutualMatch: false };
+    return { success: true };
   }
 
   /**
@@ -682,18 +605,6 @@ export class DiscoveryService {
     const lastSwipe = userSwipes[0];
     if (!lastSwipe) {
       throw new NotFoundError('No swipe action found to rewind');
-    }
-
-    // Check if it created a match
-    const isMatched = db.matches.some(
-      (m) =>
-        m.status === 'ACTIVE' &&
-        ((m.user1Id === userId && m.user2Id === lastSwipe.targetUserId) ||
-          (m.user2Id === userId && m.user1Id === lastSwipe.targetUserId))
-    );
-
-    if (isMatched) {
-      throw new BadRequestError('Cannot rewind a profile that resulted in an active mutual match');
     }
 
     // Delete swipe record

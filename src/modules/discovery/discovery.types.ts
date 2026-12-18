@@ -88,8 +88,7 @@ export interface SwipeRequest {
 }
 
 export interface SwipeResponse {
-  isMutualMatch: boolean;
-  matchId?: string;
+  success: boolean;
   conversationId?: string;
 }
 

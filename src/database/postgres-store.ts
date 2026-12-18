@@ -80,7 +80,6 @@ class PostgresStore {
       roomsRes,
       roomPhotosRes,
       swipesRes,
-      matchesRes,
       convsRes,
       msgsRes,
       blocksRes,
@@ -98,7 +97,6 @@ class PostgresStore {
       this.pool.query('SELECT * FROM room_listings'),
       this.pool.query('SELECT * FROM room_photos ORDER BY order_index ASC'),
       this.pool.query('SELECT * FROM discovery_swipes ORDER BY created_at ASC'),
-      this.pool.query('SELECT * FROM matches ORDER BY matched_at ASC'),
       this.pool.query('SELECT * FROM conversations ORDER BY last_message_at DESC'),
       this.pool.query('SELECT * FROM messages ORDER BY created_at ASC'),
       this.pool.query('SELECT * FROM user_blocks ORDER BY created_at ASC'),
@@ -359,23 +357,9 @@ class PostgresStore {
       });
     }
 
-    for (const r of matchesRes.rows) {
-      db.matches.push({
-        id: r.id,
-        user1Id: r.user1_id,
-        user2Id: r.user2_id,
-        compatibilityScore: r.compatibility_score,
-        status: r.status,
-        matchedAt: new Date(r.matched_at),
-        unmatchedAt: r.unmatched_at ? new Date(r.unmatched_at) : undefined,
-        updatedAt: new Date(r.updated_at),
-      });
-    }
-
     for (const r of convsRes.rows) {
       db.conversations.push({
         id: r.id,
-        matchId: r.match_id || '',
         user1Id: r.user1_id,
         user2Id: r.user2_id,
         status: r.status,
@@ -434,7 +418,7 @@ class PostgresStore {
     }
 
     console.log(
-      `✔ Hydrated InMemoryDb from PostgreSQL (${db.users.size} users, ${db.userProfiles.size} profiles, ${db.roomListings.size} rooms, ${db.matches.length} matches).`
+      `✔ Hydrated InMemoryDb from PostgreSQL (${db.users.size} users, ${db.userProfiles.size} profiles, ${db.roomListings.size} rooms, ${db.conversations.length} conversations).`
     );
   }
 
@@ -889,32 +873,17 @@ class PostgresStore {
       );
     }
 
-    // 9. Matches (delete unmatched/removed matches cleanly before inserting/updating)
-    const activeMatchIds = db.matches.map((m) => m.id);
-    await client.query('DELETE FROM matches WHERE NOT (id = ANY($1::uuid[]))', [activeMatchIds]);
-    for (const m of db.matches) {
-      await client.query(
-        `INSERT INTO matches (id, user1_id, user2_id, compatibility_score, status, matched_at, unmatched_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (id) DO UPDATE SET
-           status = EXCLUDED.status,
-           unmatched_at = EXCLUDED.unmatched_at,
-           updated_at = EXCLUDED.updated_at`,
-        [m.id, m.user1Id, m.user2Id, m.compatibilityScore, m.status, m.matchedAt, m.unmatchedAt || null, m.updatedAt]
-      );
-    }
-
-    // 10. Conversations
+    // 9. Conversations
     for (const c of db.conversations) {
+      const [u1, u2] = c.user1Id < c.user2Id ? [c.user1Id, c.user2Id] : [c.user2Id, c.user1Id];
       await client.query(
-        `INSERT INTO conversations (id, match_id, user1_id, user2_id, status, last_message_at, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO conversations (id, user1_id, user2_id, status, last_message_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (id) DO UPDATE SET
-           match_id = EXCLUDED.match_id,
            status = EXCLUDED.status,
            last_message_at = EXCLUDED.last_message_at,
            updated_at = EXCLUDED.updated_at`,
-        [c.id, c.matchId || null, c.user1Id, c.user2Id, c.status, c.lastMessageAt, c.createdAt, c.updatedAt]
+        [c.id, u1, u2, c.status, c.lastMessageAt, c.createdAt, c.updatedAt]
       );
     }
 
