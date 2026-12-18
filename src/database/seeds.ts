@@ -482,19 +482,16 @@ export function seedDevelopmentData(): void {
   };
   db.lifestyleProfiles.set(user4Id, lifestyle4);
 
-  // Seed a mutual match between Adarsh (has room) and Rahul so Match immediately showcases room toggle
-  db.matches.push({
-    id: '66666666-6666-4666-8666-000000000001',
-    user1Id: user1Id,
-    user2Id: user3Id,
-    compatibilityScore: 88,
-    status: 'ACTIVE',
-    matchedAt: now,
-    updatedAt: now,
+  // Seed a direct conversation between Adarsh (has room) and Rahul so Chats immediately showcases room toggle
+  db.discoverySwipes.push({
+    id: '55555555-5555-4555-8555-000000000001',
+    actorUserId: user1Id,
+    targetUserId: user3Id,
+    action: 'LIKE',
+    createdAt: now,
   });
   db.conversations.push({
     id: '77777777-7777-4777-8777-000000000001',
-    matchId: '66666666-6666-4666-8666-000000000001',
     user1Id: user1Id,
     user2Id: user3Id,
     status: 'ACTIVE',
@@ -503,6 +500,6 @@ export function seedDevelopmentData(): void {
     updatedAt: now,
   });
 
-  console.log('✔ Buddy Development Seed Data loaded (4 profiles across Modalities 1-4, 1 room listing, 1 seeded match).');
+  console.log('✔ Buddy Development Seed Data loaded (4 profiles across Modalities 1-4, 1 room listing, 1 seeded conversation).');
 }
 

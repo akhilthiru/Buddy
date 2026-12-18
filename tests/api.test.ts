@@ -284,8 +284,8 @@ describe('RESTful OpenAPI Endpoints & RFC 7807 Compliance', () => {
     });
   });
 
-  describe('Discovery Feed, Swiping & Mutual Matching Flow', () => {
-    it('executes full flow: feed discovery -> swipe LIKE -> mutual match -> conversation unlock', async () => {
+  describe('Discovery Feed, Swiping & Direct Chat Flow', () => {
+    it('executes full flow: feed discovery -> single swipe LIKE -> direct conversation unlock without mutual match', async () => {
       // User 1: Adarsh (Modality 2 - Seeker)
       const user1 = await createTestSession('+919876543210');
       await request('PUT', '/api/v1/profiles/me', {
@@ -348,7 +348,7 @@ describe('RESTful OpenAPI Endpoints & RFC 7807 Compliance', () => {
       assert.strictEqual(feedRes.body.cards[0].userId, user2.userId);
       assert.strictEqual(feedRes.body.cards[0].compatibilityScore, 100);
 
-      // User 1 Swipes LIKE on User 2
+      // User 1 Swipes LIKE on User 2 -> immediately unlocks direct conversation
       const swipe1Res = await request('POST', '/api/v1/discovery/swipe', {
         headers: { Authorization: `Bearer ${user1.token}` },
         body: {
@@ -359,35 +359,21 @@ describe('RESTful OpenAPI Endpoints & RFC 7807 Compliance', () => {
       });
 
       assert.strictEqual(swipe1Res.statusCode, 200);
-      assert.strictEqual(swipe1Res.body.isMutualMatch, false);
+      assert.strictEqual(swipe1Res.body.success, true);
+      assert.ok(swipe1Res.body.conversationId);
 
-      // User 2 Swipes LIKE on User 1 -> Mutual Match!
-      const swipe2Res = await request('POST', '/api/v1/discovery/swipe', {
-        headers: { Authorization: `Bearer ${user2.token}` },
-        body: {
-          candidateUserId: user1.userId,
-          action: 'LIKE',
-          clientMutationId: 'mut-2',
-        },
-      });
-
-      assert.strictEqual(swipe2Res.statusCode, 200);
-      assert.strictEqual(swipe2Res.body.isMutualMatch, true);
-      assert.ok(swipe2Res.body.matchId);
-      assert.ok(swipe2Res.body.conversationId);
-
-      // User 1 lists matches
-      const matchesRes = await request('GET', '/api/v1/matches', {
+      // User 1 lists conversations directly without User 2 swiping back
+      const convsRes = await request('GET', '/api/v1/conversations', {
         headers: { Authorization: `Bearer ${user1.token}` },
       });
-      assert.strictEqual(matchesRes.statusCode, 200);
-      assert.strictEqual(matchesRes.body.totalCount, 1);
-      assert.strictEqual(matchesRes.body.matches[0].matchedUserId, user2.userId);
+      assert.strictEqual(convsRes.statusCode, 200);
+      assert.strictEqual(convsRes.body.totalCount, 1);
+      assert.strictEqual(convsRes.body.conversations[0].participant.id, user2.userId);
 
-      // User 1 sends message to User 2
+      // User 1 sends message to User 2 right away
       const msgRes = await request(
         'POST',
-        `/api/v1/conversations/${swipe2Res.body.conversationId}/messages`,
+        `/api/v1/conversations/${swipe1Res.body.conversationId}/messages`,
         {
           headers: { Authorization: `Bearer ${user1.token}` },
           body: { content: 'Hey Rohit! Saw your room listing in Kazhakkoottam. When can I visit?' },
@@ -401,7 +387,7 @@ describe('RESTful OpenAPI Endpoints & RFC 7807 Compliance', () => {
       // Contact Harvesting Warning Test (FR-23)
       const harvestingMsgRes = await request(
         'POST',
-        `/api/v1/conversations/${swipe2Res.body.conversationId}/messages`,
+        `/api/v1/conversations/${swipe1Res.body.conversationId}/messages`,
         {
           headers: { Authorization: `Bearer ${user1.token}` },
           body: { content: 'Call me directly on 9876543210 or email me at adarsh@gmail.com' },
@@ -411,6 +397,39 @@ describe('RESTful OpenAPI Endpoints & RFC 7807 Compliance', () => {
       assert.strictEqual(harvestingMsgRes.statusCode, 201);
       assert.ok(harvestingMsgRes.body.warningNotice);
       assert.ok(harvestingMsgRes.body.warningNotice.includes('For your security'));
+    });
+
+    it('starts a direct conversation via POST /api/v1/conversations without mutual match', async () => {
+      const user1 = await createTestSession('+919876543221');
+      const user2 = await createTestSession('+919876543222');
+      for (const [idx, u] of [user1, user2].entries()) {
+        await request('PUT', '/api/v1/profiles/me', {
+          headers: { Authorization: `Bearer ${u.token}` },
+          body: {
+            displayName: idx === 0 ? 'DirectA' : 'DirectB',
+            gender: 'MALE',
+            birthDate: '1998-05-15',
+            occupation: 'Engineer',
+            modality: 'MODALITY_2',
+            preferredGender: 'MALE',
+            minBudget: 5000,
+            maxBudget: 12000,
+            moveInFlexibility: 'WITHIN_15_DAYS',
+            preferredSuburbs: ['KAZHAKKOOTTAM'],
+          },
+        });
+        await request('POST', '/api/v1/profiles/me/photos', {
+          headers: { Authorization: `Bearer ${u.token}` },
+          body: { photoUrl: `https://example.com/photos/direct-${idx}.jpg`, orderIndex: 0, isPrimary: true },
+        });
+      }
+
+      const startRes = await request('POST', '/api/v1/conversations', {
+        headers: { Authorization: `Bearer ${user1.token}` },
+        body: { targetUserId: user2.userId },
+      });
+      assert.strictEqual(startRes.statusCode, 201);
+      assert.strictEqual(startRes.body.conversation.participant.id, user2.userId);
     });
 
     it('rewinds preceding swipe action (max 1 allowed per session)', async () => {
@@ -457,9 +476,37 @@ describe('RESTful OpenAPI Endpoints & RFC 7807 Compliance', () => {
   });
 
   describe('Trust, Safety & Auto-Quarantine (FR-27, FR-28)', () => {
-    it('blocks user bidirectionally and terminates active conversation', async () => {
+    it('blocks user bidirectionally, prevents messages, hides from lists, and supports unblock', async () => {
       const user1 = await createTestSession('+919876543210');
       const user2 = await createTestSession('+919876543211');
+      for (const [idx, u] of [user1, user2].entries()) {
+        await request('PUT', '/api/v1/profiles/me', {
+          headers: { Authorization: `Bearer ${u.token}` },
+          body: {
+            displayName: idx === 0 ? 'Blocker' : 'BlockedUser',
+            gender: 'MALE',
+            birthDate: '1998-05-15',
+            occupation: 'Dev',
+            modality: 'MODALITY_2',
+            preferredGender: 'MALE',
+            minBudget: 5000,
+            maxBudget: 12000,
+            moveInFlexibility: 'WITHIN_15_DAYS',
+            preferredSuburbs: ['KAZHAKKOOTTAM'],
+          },
+        });
+        await request('POST', '/api/v1/profiles/me/photos', {
+          headers: { Authorization: `Bearer ${u.token}` },
+          body: { photoUrl: `https://example.com/photos/blk-${idx}.jpg`, orderIndex: 0, isPrimary: true },
+        });
+      }
+
+      const startRes = await request('POST', '/api/v1/conversations', {
+        headers: { Authorization: `Bearer ${user1.token}` },
+        body: { targetUserId: user2.userId },
+      });
+      assert.strictEqual(startRes.statusCode, 201);
+      const convId = startRes.body.conversation.id;
 
       const blockRes = await request('POST', '/api/v1/safety/blocks', {
         headers: { Authorization: `Bearer ${user1.token}` },
@@ -469,11 +516,48 @@ describe('RESTful OpenAPI Endpoints & RFC 7807 Compliance', () => {
       assert.strictEqual(blockRes.statusCode, 201);
       assert.strictEqual(blockRes.body.success, true);
 
-      // Unblock
+      // Messages blocked in both directions
+      const msg1 = await request('POST', `/api/v1/conversations/${convId}/messages`, {
+        headers: { Authorization: `Bearer ${user1.token}` },
+        body: { content: 'Should fail' },
+      });
+      assert.strictEqual(msg1.statusCode, 403);
+      const msg2 = await request('POST', `/api/v1/conversations/${convId}/messages`, {
+        headers: { Authorization: `Bearer ${user2.token}` },
+        body: { content: 'Should also fail' },
+      });
+      assert.strictEqual(msg2.statusCode, 403);
+
+      // Hidden from chat list and feed
+      const convListRes = await request('GET', '/api/v1/conversations', {
+        headers: { Authorization: `Bearer ${user1.token}` },
+      });
+      assert.strictEqual(convListRes.body.totalCount, 0);
+
+      const feedRes = await request('GET', '/api/v1/discovery/feed', {
+        headers: { Authorization: `Bearer ${user1.token}` },
+      });
+      assert.strictEqual(feedRes.body.cards.some((c: any) => c.userId === user2.userId), false);
+
+      // Listed in blocked users
+      const blocksListRes = await request('GET', '/api/v1/safety/blocks', {
+        headers: { Authorization: `Bearer ${user1.token}` },
+      });
+      assert.strictEqual(blocksListRes.statusCode, 200);
+      assert.strictEqual(blocksListRes.body.blocks.length, 1);
+      assert.strictEqual(blocksListRes.body.blocks[0].userId, user2.userId);
+
+      // Unblock restores conversation and messaging
       const unblockRes = await request('DELETE', `/api/v1/safety/blocks/${user2.userId}`, {
         headers: { Authorization: `Bearer ${user1.token}` },
       });
       assert.strictEqual(unblockRes.statusCode, 200);
+
+      const msgAfterUnblock = await request('POST', `/api/v1/conversations/${convId}/messages`, {
+        headers: { Authorization: `Bearer ${user1.token}` },
+        body: { content: 'Back after unblock' },
+      });
+      assert.strictEqual(msgAfterUnblock.statusCode, 201);
     });
 
     it('triggers automatic account quarantine upon 2 reports within 24 hours (FR-28)', async () => {

@@ -2,16 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api/client';
-import { MatchItem, ConversationItem } from '@/lib/api/types';
-import { formatRelativeTime, getModalityLabel } from '@/lib/utils';
+import { ConversationItem } from '@/lib/api/types';
+import { formatRelativeTime } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
-import { CompatibilityBadge } from '@/components/features/CompatibilityBadge';
 
-export default function MatchesPage() {
-  const router = useRouter();
-  const [matches, setMatches] = useState<MatchItem[]>([]);
+export default function ChatsPage() {
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -19,11 +15,7 @@ export default function MatchesPage() {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        const [matchRes, convRes] = await Promise.all([
-          api.getMatches(),
-          api.getConversations(),
-        ]);
-        setMatches(matchRes.matches);
+        const convRes = await api.getConversations();
         setConversations(convRes.conversations);
       } catch {
         // Fallback
@@ -36,71 +28,13 @@ export default function MatchesPage() {
 
   return (
     <div className="flex-1 max-w-2xl mx-auto w-full p-4 sm:p-6 text-left space-y-6">
-      {/* Title */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Mutual Connections</h1>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Chats</h1>
         <p className="text-xs text-slate-500 mt-1">
-          People who mutually liked your profile. Start a conversation to discuss flats and lifestyle.
+          Start a conversation directly with flatmates you connected with in Discover.
         </p>
       </div>
 
-      {/* 1. New Matches Horizontal Roster */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Recent Matches ({matches.length})
-          </h2>
-        </div>
-
-        {isLoading ? (
-          <div className="flex gap-4 overflow-x-auto pb-2">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="w-24 h-32 rounded-2xl bg-slate-200 animate-pulse shrink-0" />
-            ))}
-          </div>
-        ) : matches.length > 0 ? (
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none">
-            {matches.map((match) => {
-              const modalityInfo = getModalityLabel(match.modality || 'MODALITY_4');
-              return (
-                <div
-                  key={match.id}
-                  onClick={() => router.push(`/chat/${match.conversationId}`)}
-                  className="group relative flex flex-col items-center p-3 rounded-2xl bg-white border border-slate-200 hover:border-brand-primary shadow-xs cursor-pointer shrink-0 w-28 text-center transition-all hover:scale-102"
-                >
-                  <div className="relative mb-2">
-                    <Avatar
-                      src={match.matchedUserAvatarUrl}
-                      alt={match.matchedUserDisplayName}
-                      size="lg"
-                    />
-                    <div className="absolute -bottom-1 -right-1">
-                      <CompatibilityBadge
-                        score={match.compatibilityScore}
-                        size="sm"
-                        showLabel={false}
-                      />
-                    </div>
-                  </div>
-
-                  <span className="text-xs font-bold text-slate-800 truncate w-full">
-                    {match.matchedUserDisplayName}
-                  </span>
-                  <span className="text-[10px] text-brand-tint-text font-semibold mt-0.5 truncate w-full">
-                    {modalityInfo.badge}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="p-6 bg-white border border-slate-200 rounded-2xl text-center text-xs text-slate-500">
-            No mutual matches yet. Keep discovering candidates!
-          </div>
-        )}
-      </div>
-
-      {/* 2. Conversation Threads List */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -169,7 +103,7 @@ export default function MatchesPage() {
                     </div>
 
                     <p className="text-xs text-slate-600 truncate">
-                      {lastMessage ? lastMessage.content : 'New mutual match! Send a greeting.'}
+                      {lastMessage ? lastMessage.content : 'Say hello to start chatting.'}
                     </p>
                   </div>
 
@@ -186,7 +120,7 @@ export default function MatchesPage() {
           </div>
         ) : (
           <div className="p-8 text-center text-xs text-slate-500">
-            No active conversations yet. Match with a candidate to start chatting!
+            No active conversations yet. Like someone in Discover to start chatting!
           </div>
         )}
       </div>

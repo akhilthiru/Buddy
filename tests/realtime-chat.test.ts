@@ -88,7 +88,7 @@ after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-describe('Real-Time WebSocket Chat, Unmatch & Clean Chat List', () => {
+describe('Real-Time WebSocket Chat, Direct Chat, Block & Unblock', () => {
   beforeEach(() => {
     db.reset();
   });
@@ -110,20 +110,15 @@ describe('Real-Time WebSocket Chat, Unmatch & Clean Chat List', () => {
     const userB = await createCompleteUser('+919876540002', 'Meera Nair', 'FEMALE', 'https://example.com/b.jpg');
     const userC = await createCompleteUser('+919876540003', 'Rohan Pillai', 'MALE', 'https://example.com/c.jpg');
 
-    // Create mutual match between A and B
-    await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
+    // Single LIKE swipe from A immediately creates direct conversation with B (no mutual match needed)
+    const swipeRes = await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${userA.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetUserId: userB.userId, action: 'LIKE' }),
+      body: JSON.stringify({ candidateUserId: userB.userId, action: 'LIKE' }),
     });
-    const matchRes = await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${userB.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetUserId: userA.userId, action: 'LIKE' }),
-    });
-    const matchData = await matchRes.json();
-    assert.equal(matchData.isMutualMatch, true);
-    const convId = matchData.conversationId;
+    const swipeData = await swipeRes.json();
+    assert.equal(swipeData.success, true);
+    const convId = swipeData.conversationId;
     assert.ok(convId);
 
     // Connect User A first; send message while User B is offline -> status SENT
@@ -207,85 +202,99 @@ describe('Real-Time WebSocket Chat, Unmatch & Clean Chat List', () => {
     connC.ws.close();
   });
 
-  it('2. Unmatch deletes match, notifies both users via WebSocket, removes conversation from both lists, and disables messaging', async () => {
+  it('2. Block prevents messaging in both directions, hides from chat list & swipe feed, notifies via WS, and Unblock restores', async () => {
     const userA = await createCompleteUser('+919876540011', 'Devika Raj', 'FEMALE', 'https://example.com/d.jpg');
     const userB = await createCompleteUser('+919876540012', 'Karthik V', 'MALE', 'https://example.com/k.jpg');
-    const userC = await createCompleteUser('+919876540013', 'Nikhil S', 'MALE', 'https://example.com/n.jpg');
 
-    await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${userA.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetUserId: userB.userId, action: 'LIKE' }),
-    });
-    const mRes = await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
+    const swipeRes = await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${userB.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetUserId: userA.userId, action: 'LIKE' }),
+      body: JSON.stringify({ candidateUserId: userA.userId, action: 'LIKE' }),
     });
-    const match = await mRes.json();
-    assert.equal(match.isMutualMatch, true);
+    const swipeData = await swipeRes.json();
+    const convId = swipeData.conversationId;
+    assert.ok(convId);
 
     const connA = await connectWs(userA.token);
     const connB = await connectWs(userB.token);
 
-    // Outsider C cannot unmatch A-B
-    const unauthUnmatch = await fetch(`${baseUrl}/api/v1/matches/${match.matchId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${userC.token}` },
+    // User A blocks User B
+    const blockRes = await fetch(`${baseUrl}/api/v1/safety/blocks`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${userA.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetUserId: userB.userId, reason: 'No longer comfortable chatting' }),
     });
-    assert.equal(unauthUnmatch.status, 403);
+    assert.equal(blockRes.status, 201);
+    assert.equal(db.userBlocks.some((b) => b.blockerUserId === userA.userId && b.blockedUserId === userB.userId), true);
 
-    // User A unmatches User B
-    const unmatchRes = await fetch(`${baseUrl}/api/v1/matches/${match.matchId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${userA.token}` },
-    });
-    assert.equal(unmatchRes.status, 204);
-    assert.equal(db.matches.some((m) => m.id === match.matchId), false, 'Match deleted from store');
+    // Both users receive USER_BLOCKED live
+    await waitForEvent(connA.events, (e) => e.event === 'USER_BLOCKED' && e.payload.conversationId === convId);
+    await waitForEvent(connB.events, (e) => e.event === 'USER_BLOCKED' && e.payload.conversationId === convId);
 
-    // Both users receive MATCH_UNMATCHED live
-    await waitForEvent(connA.events, (e) => e.event === 'MATCH_UNMATCHED' && e.payload.matchId === match.matchId);
-    await waitForEvent(connB.events, (e) => e.event === 'MATCH_UNMATCHED' && e.payload.matchId === match.matchId);
-
-    // Removed from both users' conversation lists & match lists
-    const [convsA, convsB, matchesA, matchesB] = await Promise.all([
+    // Removed from both users' conversation lists & hidden from swipe feed
+    const [convsA, convsB, feedA, blocksA] = await Promise.all([
       fetch(`${baseUrl}/api/v1/conversations`, { headers: { Authorization: `Bearer ${userA.token}` } }).then((r) => r.json()),
       fetch(`${baseUrl}/api/v1/conversations`, { headers: { Authorization: `Bearer ${userB.token}` } }).then((r) => r.json()),
-      fetch(`${baseUrl}/api/v1/matches`, { headers: { Authorization: `Bearer ${userA.token}` } }).then((r) => r.json()),
-      fetch(`${baseUrl}/api/v1/matches`, { headers: { Authorization: `Bearer ${userB.token}` } }).then((r) => r.json()),
+      fetch(`${baseUrl}/api/v1/discovery/feed`, { headers: { Authorization: `Bearer ${userA.token}` } }).then((r) => r.json()),
+      fetch(`${baseUrl}/api/v1/safety/blocks`, { headers: { Authorization: `Bearer ${userA.token}` } }).then((r) => r.json()),
     ]);
     assert.equal(convsA.conversations.length, 0);
     assert.equal(convsB.conversations.length, 0);
-    assert.equal(matchesA.matches.length, 0);
-    assert.equal(matchesB.matches.length, 0);
+    assert.equal(feedA.cards.some((c: any) => c.userId === userB.userId), false);
+    assert.equal(blocksA.blocks.length, 1);
+    assert.equal(blocksA.blocks[0].userId, userB.userId);
 
-    // Messaging is disabled for both users
-    const postAfterUnmatchA = await fetch(`${baseUrl}/api/v1/conversations/${match.conversationId}/messages`, {
+    // Messaging is disabled in both directions
+    const postAfterBlockA = await fetch(`${baseUrl}/api/v1/conversations/${convId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${userA.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: 'Can I still send?' }),
     });
-    const postAfterUnmatchB = await fetch(`${baseUrl}/api/v1/conversations/${match.conversationId}/messages`, {
+    const postAfterBlockB = await fetch(`${baseUrl}/api/v1/conversations/${convId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${userB.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: 'Me too?' }),
     });
-    assert.equal(postAfterUnmatchA.status, 403);
-    assert.equal(postAfterUnmatchB.status, 403);
+    assert.equal(postAfterBlockA.status, 403);
+    assert.equal(postAfterBlockB.status, 403);
+
+    // User A unblocks User B -> restores conversation & messaging
+    const unblockRes = await fetch(`${baseUrl}/api/v1/safety/blocks/${userB.userId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${userA.token}` },
+    });
+    assert.equal(unblockRes.status, 200);
+    await waitForEvent(connA.events, (e) => e.event === 'USER_UNBLOCKED' && e.payload.conversationId === convId);
+
+    const [convsAfterA, blocksAfterA, msgAfterUnblock] = await Promise.all([
+      fetch(`${baseUrl}/api/v1/conversations`, { headers: { Authorization: `Bearer ${userA.token}` } }).then((r) => r.json()),
+      fetch(`${baseUrl}/api/v1/safety/blocks`, { headers: { Authorization: `Bearer ${userA.token}` } }).then((r) => r.json()),
+      fetch(`${baseUrl}/api/v1/conversations/${convId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${userA.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: 'Reconnected after unblock!' }),
+      }),
+    ]);
+    assert.equal(convsAfterA.conversations.length, 1);
+    assert.equal(blocksAfterA.blocks.length, 0);
+    assert.equal(msgAfterUnblock.status, 201);
 
     connA.ws.close();
     connB.ws.close();
   });
 
-  it('3. Chatroom UI markup and client controller enforce clean list, photo viewer, profile header nav, no Call/Block/bot, and Unmatch flow', async () => {
+  it('3. Chatroom UI markup and client controller enforce direct chat, photo viewer, profile header nav, Block/Unblock flow, and no match/unmatch UI', async () => {
     const html = renderClientAppHtml();
     assert.equal(html.includes('aria-label="Voice call"'), false, 'Voice call button removed');
     assert.equal(html.includes('aria-label="Video call"'), false, 'Video call button removed');
-    assert.equal(html.includes('triggerBlock('), false, 'Block handler removed from chat options');
-    assert.equal(html.includes('>Block User<'), false, 'Block User removed from chat options menu');
+    assert.equal(html.includes('>Unmatch user<'), false, 'Unmatch user removed');
+    assert.equal(html.includes('id="unmatchConfirmModal"'), false, 'Unmatch confirmation modal removed');
+    assert.equal(html.includes('id="matchModal"'), false, 'Match celebration modal removed');
     assert.ok(html.includes('>View profile<'), 'View profile kept in chat options menu');
-    assert.ok(html.includes('>Unmatch user<'), 'Unmatch user added to chat options menu');
-    assert.ok(html.includes('id="unmatchConfirmModal"'), 'Unmatch confirmation modal exists');
+    assert.ok(html.includes('>Block user<'), 'Block user added to chat options menu');
+    assert.ok(html.includes('id="blockConfirmModal"'), 'Block confirmation modal exists');
+    assert.ok(html.includes('id="prof-sec-blocked"'), 'Blocked users section exists for unblocking');
+    assert.ok(html.includes('id="swipeChatPromptBanner"'), 'Direct swipe chat prompt exists');
     assert.ok(html.includes('id="photoViewerModal"'), 'Full-screen photo viewer modal exists');
     assert.ok(html.includes('id="partnerProfileModal"'), 'Partner profile modal exists');
 
@@ -293,20 +302,15 @@ describe('Real-Time WebSocket Chat, Unmatch & Clean Chat List', () => {
     const userA = await createCompleteUser('+919876540021', 'Sneha Rao', 'FEMALE', 'https://example.com/s.jpg');
     const userB = await createCompleteUser('+919876540022', 'Vikram Das', 'MALE', 'https://example.com/v.jpg');
 
-    await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${userA.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetUserId: userB.userId, action: 'LIKE' }),
-    });
-    const mRes = await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
+    const swipeRes = await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${userB.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetUserId: userA.userId, action: 'LIKE' }),
+      body: JSON.stringify({ candidateUserId: userA.userId, action: 'LIKE' }),
     });
-    const match = await mRes.json();
-    assert.equal(match.isMutualMatch, true);
+    const swipe = await swipeRes.json();
+    assert.ok(swipe.conversationId);
 
-    await fetch(`${baseUrl}/api/v1/conversations/${match.conversationId}/messages`, {
+    await fetch(`${baseUrl}/api/v1/conversations/${swipe.conversationId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${userB.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: 'Hello from Vikram!' }),
@@ -376,7 +380,7 @@ describe('Real-Time WebSocket Chat, Unmatch & Clean Chat List', () => {
       setTimeout: () => 0,
       clearTimeout: () => {},
       fetch: (url: string, opts?: any) => globalThis.fetch(String(url).startsWith('/') ? `${baseUrl}${url}` : url, opts),
-      location: { pathname: '/matches', search: '', host: 'localhost', protocol: 'http:' },
+      location: { pathname: '/chats', search: '', host: 'localhost', protocol: 'http:' },
       history: { pushState: () => {}, replaceState: () => {} },
       document: {
         title: '',
@@ -406,8 +410,8 @@ describe('Real-Time WebSocket Chat, Unmatch & Clean Chat List', () => {
       sandbox
     );
 
-    await sandbox.loadMatches();
-    const listHtml = makeEl('desktopMatchGrid').innerHTML;
+    await sandbox.loadConversations();
+    const listHtml = makeEl('desktopChatGrid').innerHTML;
     assert.ok(listHtml.includes('Vikram Das'), 'List displays partner name');
     assert.ok(listHtml.includes('Hello from Vikram!'), 'List displays last message');
     assert.ok(listHtml.includes('chat-unread-badge') && listHtml.includes('>1<'), 'List displays unread badge');
@@ -425,14 +429,21 @@ describe('Real-Time WebSocket Chat, Unmatch & Clean Chat List', () => {
     assert.ok(makeEl('partnerProfileModalBody').innerHTML.includes('Quiet coder looking for a clean apartment.'));
     sandbox.closePartnerProfileModal();
 
-    // Unmatch via modal confirm -> deletes match, returns to list, clears list
-    sandbox.openUnmatchConfirmModal();
-    assert.equal(makeEl('unmatchConfirmModal').classList.contains('active'), true);
-    await sandbox.confirmUnmatch();
-    assert.equal(makeEl('unmatchConfirmModal').classList.contains('active'), false);
-    assert.equal(makeEl('activeChatContainer').style.display, 'none', 'Returns to chat list after unmatch');
-    assert.equal(makeEl('matchesListingContainer').style.display, 'block');
-    assert.equal(db.matches.length, 0, 'Match deleted after confirmUnmatch');
-    assert.equal(makeEl('desktopMatchGrid').innerHTML.includes('Vikram Das'), false, 'Removed from chat list');
+    // Block via modal confirm -> blocks user, returns to chat list, hides conversation
+    sandbox.openBlockConfirmModal();
+    assert.equal(makeEl('blockConfirmModal').classList.contains('active'), true);
+    await sandbox.confirmBlockUser();
+    assert.equal(makeEl('blockConfirmModal').classList.contains('active'), false);
+    assert.equal(makeEl('activeChatContainer').style.display, 'none', 'Returns to chat list after block');
+    assert.equal(makeEl('chatsListingContainer').style.display, 'block');
+    assert.equal(db.userBlocks.length, 1, 'Block persisted after confirmBlockUser');
+    assert.equal(makeEl('desktopChatGrid').innerHTML.includes('Vikram Das'), false, 'Removed from chat list');
+
+    // Blocked users management section loads & supports unblocking
+    await sandbox.loadBlockedUsers();
+    assert.ok(makeEl('blockedUsersListBody').innerHTML.includes('Vikram Das'), 'Blocked user appears in blocked list');
+    await sandbox.unblockUserById(userB.userId);
+    assert.equal(db.userBlocks.length, 0, 'Block removed after unblockUserById');
+    assert.ok(makeEl('desktopChatGrid').innerHTML.includes('Vikram Das'), 'Conversation restored to chat list after unblock');
   });
 });

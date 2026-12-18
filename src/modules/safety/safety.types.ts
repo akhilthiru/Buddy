@@ -9,6 +9,14 @@ export interface BlockUserRequest {
   reason?: string;
 }
 
+export interface BlockedUserItem {
+  userId: string;
+  displayName: string;
+  avatarUrl?: string;
+  blockedAt: string;
+  reason?: string;
+}
+
 export interface ReportUserRequest {
   targetUserId: string;
   category: ReportCategory;

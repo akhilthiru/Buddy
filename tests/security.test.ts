@@ -744,20 +744,10 @@ describe('Flatmate Security Audit & Hardening Test Suite (Workflow E / Rule 05 &
       const userB = await createAuthenticatedUser('+919876599992', { displayName: 'Bob' });
       const intruderC = await createAuthenticatedUser('+919876599993', { displayName: 'Eve Intruder' });
 
-      // Alice and Bob mutually match and create conversation
-      const matchId = crypto.randomUUID();
+      // Alice and Bob start a direct conversation
       const convId = crypto.randomUUID();
-      db.matches.push({
-        id: matchId,
-        user1Id: userA.userId,
-        user2Id: userB.userId,
-        compatibilityScore: 95,
-        matchedAt: new Date(),
-        status: 'ACTIVE',
-      });
       db.conversations.push({
         id: convId,
-        matchId,
         user1Id: userA.userId,
         user2Id: userB.userId,
         status: 'ACTIVE',

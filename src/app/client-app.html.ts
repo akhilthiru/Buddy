@@ -3047,7 +3047,7 @@ export function renderClientAppHtml(): string {
     }
 
     /* -------------------------------------------------------------
-       MUTUAL MATCH CELEBRATION MODAL
+       CONFIRMATION & SHARED MODALS
        ------------------------------------------------------------- */
     .modal-backdrop {
       position: fixed;
@@ -3079,16 +3079,6 @@ export function renderClientAppHtml(): string {
       animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
     @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-    .celeb-avatars { display: flex; align-items: center; justify-content: center; margin: 10px 0; }
-    .celeb-avatar {
-      width: 86px;
-      height: 86px;
-      border-radius: 50%;
-      border: 4px solid white;
-      box-shadow: var(--shadow-md);
-      object-fit: cover;
-    }
-    .celeb-avatar-right { margin-left: -24px; }
 
     /* -------------------------------------------------------------
        SCREEN: UNIFIED PROFILE & ACCOUNT MANAGEMENT (RESPONSIVE)
@@ -4432,9 +4422,9 @@ export function renderClientAppHtml(): string {
         <button class="nav-btn active" id="dnav-discover" onclick="navigateTab('discover')">
           🔥 Discover
         </button>
-        <button class="nav-btn" id="dnav-matches" onclick="navigateTab('matches')">
-          💬 Matches & Chat
-          <span class="badge-count" id="headerMatchesBadge" style="display: none;">0</span>
+        <button class="nav-btn" id="dnav-chats" onclick="navigateTab('chats')">
+          💬 Chats
+          <span class="badge-count" id="headerChatsBadge" style="display: none;">0</span>
         </button>
         <button class="nav-btn" id="dnav-profile" onclick="navigateTab('profile')">
           👤 Profile
@@ -4868,7 +4858,7 @@ export function renderClientAppHtml(): string {
           <div class="wizard-actions">
             <button class="btn btn-outline" onclick="goBackOnboardingStep()">← Back</button>
             <button class="btn btn-secondary" onclick="goToOnboardingStep(10)">Optional (2m) →</button>
-            <button class="btn btn-primary" onclick="finishMandatoryAndLaunch()">Finish & Match 🚀</button>
+            <button class="btn btn-primary" onclick="finishMandatoryAndLaunch()">Finish &amp; Explore 🚀</button>
           </div>
         </div>
 
@@ -4922,7 +4912,7 @@ export function renderClientAppHtml(): string {
         <div class="wizard-step" id="reg-step-11">
           <div class="step-title-group">
             <h2>Claim Your Verified Trust Badge ⭐</h2>
-            <p><strong>Optional:</strong> Verified profiles from Technopark IT firms and Trivandrum colleges receive 3x more mutual matches. You can verify now or skip and do it later!</p>
+            <p><strong>Optional:</strong> Verified profiles from Technopark IT firms and Trivandrum colleges receive 3x more replies. You can verify now or skip and do it later!</p>
           </div>
 
           <div class="form-group" style="margin-top: 14px;">
@@ -5006,6 +4996,7 @@ export function renderClientAppHtml(): string {
     <section id="view-discover" class="view-panel active">
       <div class="discover-stage">
         <div id="discoverLocationBanner" class="discover-loc-banner" style="display: none;"></div>
+        <div id="swipeChatPromptBanner" class="discover-loc-banner" style="display: none; background: #ECFDF5; border-color: #A7F3D0; color: #065F46;"></div>
         <div class="card-deck-wrapper">
           <div class="card-stack" id="cardStack">
             <!-- Cards populated dynamically -->
@@ -5023,27 +5014,26 @@ export function renderClientAppHtml(): string {
     </section>
 
     <!-- =========================================================
-         VIEW 3: RESPONSIVE MATCHES & CONVERSATIONS
+         VIEW 3: RESPONSIVE CHATS & CONVERSATIONS
          ========================================================= -->
-    <section id="view-matches" class="view-panel">
-      <!-- 1. CHAT LIST VIEW (Clean List of Matched Profiles) -->
-      <div id="matchesListingContainer" class="matches-listing-wrapper">
+    <section id="view-chats" class="view-panel">
+      <!-- 1. CHAT LIST VIEW -->
+      <div id="chatsListingContainer" class="matches-listing-wrapper">
         <div class="matches-header-bar">
           <div style="display: flex; align-items: center; gap: 10px;">
             <h2 style="font-size: 22px; font-weight: 800; color: var(--text);">Chats</h2>
-            <span class="match-count-pill" id="matchesHeaderPill">0</span>
+            <span class="match-count-pill" id="chatsHeaderPill">0</span>
           </div>
         </div>
-        <div id="matchesLocationBanner" class="discover-loc-banner" style="display: none;"></div>
+        <div id="chatsLocationBanner" class="discover-loc-banner" style="display: none;"></div>
 
         <!-- Desktop Chat List (Screens >= 768px) -->
-        <div class="desktop-match-grid chat-conv-list" id="desktopMatchGrid">
+        <div class="desktop-match-grid chat-conv-list" id="desktopChatGrid">
           <!-- Populated dynamically with conversation rows -->
         </div>
 
         <!-- Mobile Chat List (Screens < 768px) -->
-        <div class="mobile-matches-view" id="mobileMatchesView">
-          <div class="mobile-new-matches-tray" id="mobileNewMatchesTray" style="display: none;"></div>
+        <div class="mobile-matches-view" id="mobileChatsView">
           <div class="mobile-conv-list chat-conv-list" id="mobileConvList">
             <!-- Populated dynamically with conversation rows -->
           </div>
@@ -5054,7 +5044,7 @@ export function renderClientAppHtml(): string {
       <div id="activeChatContainer" class="active-chat-container" style="display: none;">
         <div class="chat-header">
           <div class="chat-header-left">
-            <button type="button" class="chat-icon-btn" onclick="closeChatAndBackToMatches()" aria-label="Back to matches" title="Back to matches">
+            <button type="button" class="chat-icon-btn" onclick="closeChatAndBackToList()" aria-label="Back to chats" title="Back to chats">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="15 18 9 12 15 6"></polyline>
               </svg>
@@ -5079,7 +5069,7 @@ export function renderClientAppHtml(): string {
             </button>
             <div id="chatMoreMenu" class="chat-more-menu" role="menu">
               <button type="button" class="chat-more-item" onclick="toggleChatMoreMenu(); viewPartnerProfileFromChat()">View profile</button>
-              <button type="button" class="chat-more-item danger" onclick="toggleChatMoreMenu(); openUnmatchConfirmModal()">Unmatch user</button>
+              <button type="button" class="chat-more-item danger" onclick="toggleChatMoreMenu(); openBlockConfirmModal()">Block user</button>
             </div>
           </div>
         </div>
@@ -5181,38 +5171,15 @@ export function renderClientAppHtml(): string {
       <span class="m-nav-icon">🔥</span>
       <span>Discover</span>
     </button>
-    <button class="m-nav-item" id="mnav-matches" onclick="navigateTab('matches')">
+    <button class="m-nav-item" id="mnav-chats" onclick="navigateTab('chats')">
       <span class="m-nav-icon">💬</span>
-      <span>Matches</span>
+      <span>Chats</span>
     </button>
     <button class="m-nav-item" id="mnav-profile" onclick="navigateTab('profile')">
       <span class="m-nav-icon">👤</span>
       <span>Profile</span>
     </button>
   </nav>
-
-  <!-- CELEBRATION MODAL (MUTUAL MATCH) -->
-  <div class="modal-backdrop" id="matchModal">
-    <div class="modal-box">
-      <div style="font-size: 48px;">🎉</div>
-      <h2 style="font-size: 24px; font-weight: 900; color: var(--brand-tint-text);">It's a Mutual Match!</h2>
-      <p style="font-size: 13px; color: var(--text-muted);">
-        You and <strong id="modalPartnerName">Rahul Pillai</strong> have mutually liked each other!
-      </p>
-
-      <div class="celeb-avatars">
-        <img id="modalMyImg" src="" class="celeb-avatar" alt="Me">
-        <img id="modalPartnerImg" src="" class="celeb-avatar celeb-avatar-right" alt="Partner">
-      </div>
-
-      <button class="btn btn-primary" style="width: 100%; border-radius: 20px;" onclick="openChatFromModal()">
-        Start Conversation 💬
-      </button>
-      <button class="btn btn-outline" style="width: 100%; border-radius: 20px;" onclick="closeMatchModal()">
-        Keep Exploring
-      </button>
-    </div>
-  </div>
 
   <!-- GUEST ACTION PROMPT MODAL -->
   <div class="modal-backdrop" id="guestPromptModal">
@@ -5251,16 +5218,16 @@ export function renderClientAppHtml(): string {
     </div>
   </div>
 
-  <!-- UNMATCH CONFIRMATION DIALOG -->
-  <div id="unmatchConfirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="unmatchConfirmTitle" aria-describedby="unmatchConfirmDesc">
+  <!-- BLOCK USER CONFIRMATION DIALOG -->
+  <div id="blockConfirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="blockConfirmTitle" aria-describedby="blockConfirmDesc">
     <div class="modal-box" style="max-width: 390px; text-align: left;">
-      <div class="modal-title" id="unmatchConfirmTitle" style="font-size: 18px; font-weight: 800; color: var(--text);">Unmatch user?</div>
-      <p id="unmatchConfirmDesc" style="font-size: 13.5px; color: var(--text-muted); margin: 8px 0 0 0; line-height: 1.5;">
-        Are you sure you want to unmatch with <strong id="unmatchPartnerName" style="color: var(--text);">this user</strong>? This will delete your match, remove the conversation from both lists, and disable messaging.
+      <div class="modal-title" id="blockConfirmTitle" style="font-size: 18px; font-weight: 800; color: var(--text);">Block user?</div>
+      <p id="blockConfirmDesc" style="font-size: 13.5px; color: var(--text-muted); margin: 8px 0 0 0; line-height: 1.5;">
+        Are you sure you want to block <strong id="blockPartnerName" style="color: var(--text);">this user</strong>? Neither of you will be able to message each other, and they will be hidden from your chats and swipe feed. You can unblock them anytime from your Profile.
       </p>
       <div style="display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end;">
-        <button type="button" id="unmatchCancelBtn" class="btn btn-outline" style="flex: 1; min-height: 44px; justify-content: center; border-radius: 12px;" onclick="closeUnmatchConfirmModal()">Cancel</button>
-        <button type="button" id="unmatchConfirmBtn" class="btn btn-primary" style="flex: 1; min-height: 44px; justify-content: center; border-radius: 12px; background: var(--danger);" onclick="confirmUnmatch()">Unmatch</button>
+        <button type="button" id="blockCancelBtn" class="btn btn-outline" style="flex: 1; min-height: 44px; justify-content: center; border-radius: 12px;" onclick="closeBlockConfirmModal()">Cancel</button>
+        <button type="button" id="blockConfirmBtn" class="btn btn-primary" style="flex: 1; min-height: 44px; justify-content: center; border-radius: 12px; background: var(--danger);" onclick="confirmBlockUser()">Block</button>
       </div>
     </div>
   </div>
@@ -5271,7 +5238,7 @@ export function renderClientAppHtml(): string {
       <div style="font-size: 36px; margin-bottom: 8px;">✨</div>
       <h2 style="font-size: 19px; font-weight: 800; color: var(--text);">Complete Basic Details</h2>
       <p id="incompletePromptDesc" style="font-size: 13.5px; color: var(--text-muted); margin: 8px 0 14px 0; line-height: 1.5;">
-        Complete your basic details to match and chat.<span id="incompletePromptName" style="display: none;"></span>
+        Complete your basic details to connect and chat.<span id="incompletePromptName" style="display: none;"></span>
       </p>
       <ul id="incompleteMissingFieldsList" class="incomplete-missing-list" aria-label="Missing required fields"></ul>
       <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -5395,13 +5362,13 @@ export function renderClientAppHtml(): string {
     let currentRoom = null;
     let candidates = [];
     let currentCardIndex = 0;
-    let activeMatchPartner = null;
+    let activeChatPartner = null;
+    let lastSwipedChatTarget = null;
+    let blockedUsersList = [];
     let selectedModality = 'MODALITY_4';
     let wizardCurrentStep = 1;
     let pendingInterestCandidate = null;
     let otpSent = false;
-    const matchCardViewModes = {};
-    const matchRoomPhotoIndices = {};
     let deckViewMode = 'profile';
     const deckRoomPhotoIndices = {};
 
@@ -5678,7 +5645,8 @@ export function renderClientAppHtml(): string {
           updateHeaderUser(currentUser);
           connectChatSocket();
           await loadFeed();
-          await loadMatches();
+          await loadConversations();
+          loadBlockedUsers().catch(() => {});
 
           const effectiveRegistered = Boolean(currentUser && currentUser.isOnboardingCompleted);
           if (!effectiveRegistered && !isRegistrationWizardDismissed(currentUser)) {
@@ -5731,7 +5699,8 @@ export function renderClientAppHtml(): string {
       updateHeaderUser(currentUser);
       connectChatSocket();
       await loadFeed();
-      await loadMatches();
+      await loadConversations();
+      loadBlockedUsers().catch(() => {});
     }
 
     const WIZARD_DISMISSED_STORAGE_KEY = 'buddy_wizard_dismissed_map';
@@ -9114,7 +9083,7 @@ export function renderClientAppHtml(): string {
             saveFn: async (valid, ctx) => { await executeRoomPut(valid, ctx); },
             onSuccess: () => {
               syncRoomProgressUiInPlace();
-              loadMatches().catch(() => {});
+              loadConversations().catch(() => {});
               loadFeed().catch(() => {});
             }
           });
@@ -9138,7 +9107,7 @@ export function renderClientAppHtml(): string {
             saveFn: async (valid, ctx) => { await executeRoomPut(valid, ctx); },
             onSuccess: () => {
               syncRoomProgressUiInPlace();
-              loadMatches().catch(() => {});
+              loadConversations().catch(() => {});
               loadFeed().catch(() => {});
             }
           });
@@ -9183,7 +9152,7 @@ export function renderClientAppHtml(): string {
             saveFn: async (valid, ctx) => { await executeRoomPut(valid, ctx); },
             onSuccess: () => {
               syncRoomProgressUiInPlace();
-              loadMatches().catch(() => {});
+              loadConversations().catch(() => {});
               loadFeed().catch(() => {});
             }
           });
@@ -9222,7 +9191,7 @@ export function renderClientAppHtml(): string {
             saveFn: async (valid, ctx) => { await executeRoomPut(valid, ctx); },
             onSuccess: () => {
               syncRoomProgressUiInPlace();
-              loadMatches().catch(() => {});
+              loadConversations().catch(() => {});
               loadFeed().catch(() => {});
             }
           });
@@ -9262,7 +9231,7 @@ export function renderClientAppHtml(): string {
             saveFn: async (valid, ctx) => { await executeRoomPut(valid, ctx); },
             onSuccess: () => {
               syncRoomProgressUiInPlace();
-              loadMatches().catch(() => {});
+              loadConversations().catch(() => {});
               loadFeed().catch(() => {});
             }
           });
@@ -9273,7 +9242,7 @@ export function renderClientAppHtml(): string {
             saveFn: async (valid, ctx) => { await executeRoomPut({ furnishings: valid.furnishings }, ctx); },
             onSuccess: () => {
               syncRoomProgressUiInPlace();
-              loadMatches().catch(() => {});
+              loadConversations().catch(() => {});
               loadFeed().catch(() => {});
             }
           });
@@ -9284,7 +9253,7 @@ export function renderClientAppHtml(): string {
             saveFn: async (valid, ctx) => { await executeRoomPut(valid, ctx); },
             onSuccess: () => {
               syncRoomProgressUiInPlace();
-              loadMatches().catch(() => {});
+              loadConversations().catch(() => {});
               loadFeed().catch(() => {});
             }
           });
@@ -9721,6 +9690,16 @@ export function renderClientAppHtml(): string {
           '</button>' +
         '</div>' +
 
+        // SECTION 8: BLOCKED USERS
+        '<div class="profile-card" id="prof-sec-blocked">' +
+          '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">' +
+            '<div style="font-size: 16px; font-weight: 800; color: var(--text); display: flex; align-items: center; gap: 8px;">' +
+              '<span>🚫</span> <span>Blocked Users</span>' +
+            '</div>' +
+          '</div>' +
+          '<div id="blockedUsersListBody">' + renderBlockedUsersListHtml() + '</div>' +
+        '</div>' +
+
         '<div class="profile-minimal-actions">' +
           '<button type="button" id="profileLogoutBtn" class="profile-minimal-action-btn profile-logout-btn" onclick="handleLogout()">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' +
@@ -9975,7 +9954,7 @@ export function renderClientAppHtml(): string {
         await executeRoomPut(updates);
         if (toastMessage) showToast(toastMessage);
         syncRoomProgressUiInPlace();
-        await loadMatches();
+        await loadConversations();
         await loadFeed();
       } catch (e) {
         showToast('Error saving room: ' + e.message);
@@ -10219,7 +10198,7 @@ export function renderClientAppHtml(): string {
         syncProfileProgressUiInPlace();
         refreshInterestMissingHighlightsInPlace();
         showToast('Profile photo updated ✔');
-        await loadMatches();
+        await loadConversations();
         await loadFeed();
       } catch (e) {
         if (currentUser) {
@@ -10255,7 +10234,7 @@ export function renderClientAppHtml(): string {
         if (uploadedAny) {
           showToast('Room photo' + (files.length > 1 ? 's' : '') + ' uploaded ✔');
           renderRoomView();
-          await loadMatches();
+          await loadConversations();
           await loadFeed();
         }
       } catch (e) {
@@ -10277,7 +10256,7 @@ export function renderClientAppHtml(): string {
           currentRoom = data.room;
           showToast('Photo removed');
           renderRoomView();
-          await loadMatches();
+          await loadConversations();
         }
       } catch (e) {
         showToast('Failed to remove photo');
@@ -10326,7 +10305,7 @@ export function renderClientAppHtml(): string {
           showToast('Room details removed');
           syncModalityGateUiInPlace();
           navigateTab('profile');
-          await loadMatches();
+          await loadConversations();
           await loadFeed();
         }
       } catch (e) {
@@ -10816,10 +10795,12 @@ export function renderClientAppHtml(): string {
         '/preferences': 'preferences',
         '/profile': 'profile',
         '/profile/room': 'room',
-        '/matches': 'matches',
+        '/chats': 'chats',
+        '/matches': 'chats',
         '/discover': 'discover'
       };
       if (pathMap[pathname]) return pathMap[pathname];
+      if (requestedView === 'matches') return 'chats';
       if (requestedView && requestedView !== 'registration' && requestedView !== 'login') return requestedView;
       return 'discover';
     }
@@ -10827,7 +10808,7 @@ export function renderClientAppHtml(): string {
     function getRoutePathForTab(tabName) {
       const tabToPath = {
         discover: '/',
-        matches: '/matches',
+        chats: '/chats',
         profile: '/profile',
         room: '/profile/room',
         preferences: '/preferences',
@@ -10843,7 +10824,7 @@ export function renderClientAppHtml(): string {
         profile: 'Profile | Buddy – Thiruvananthapuram',
         'profile-completion': 'Profile Strength | Buddy – Thiruvananthapuram',
         room: 'Room Details | Buddy – Thiruvananthapuram',
-        matches: 'Matches & Chat | Buddy – Thiruvananthapuram'
+        chats: 'Chats | Buddy – Thiruvananthapuram'
       };
       document.title = titles[tabName] || 'Buddy – Person-First Flatmate & Roommate Discovery | Thiruvananthapuram';
     }
@@ -10852,6 +10833,9 @@ export function renderClientAppHtml(): string {
     function navigateTab(tabName, options = {}) {
       if (tabName === 'login') {
         tabName = 'profile';
+      }
+      if (tabName === 'matches') {
+        tabName = 'chats';
       }
 
       if (activeTabName === 'preferences' && tabName !== 'preferences' && !options.skipDirtyCheck && hasUnsavedPreferencesChanges()) {
@@ -10938,12 +10922,13 @@ export function renderClientAppHtml(): string {
         renderDeck();
         loadFeed();
       }
-      if (tabName === 'matches') {
-        closeChatAndBackToMatches();
-        loadMatches();
+      if (tabName === 'chats') {
+        closeChatAndBackToList();
+        loadConversations();
       }
       if (tabName === 'profile') {
         renderProfileView();
+        loadBlockedUsers().catch(() => {});
       }
       if (tabName === 'room') {
         if (!currentToken) {
@@ -11005,7 +10990,8 @@ export function renderClientAppHtml(): string {
           if (currentUser && currentToken) {
             connectChatSocket();
             await loadFeed();
-            await loadMatches();
+            await loadConversations();
+            loadBlockedUsers().catch(() => {});
             navigateTab(initialView, { replaceHistory: true });
             return;
           }
@@ -11501,7 +11487,8 @@ export function renderClientAppHtml(): string {
       updateHeaderUser(currentUser);
       await loadUserProfile();
       await loadFeed();
-      await loadMatches();
+      await loadConversations();
+      loadBlockedUsers().catch(() => {});
 
       // Check for deferred interest / like!
       if (pendingInterestCandidate) {
@@ -11518,10 +11505,11 @@ export function renderClientAppHtml(): string {
           });
           const data = await res.json();
           navigateTab('discover');
-          if (data && (data.isMutualMatch || data.isMatch)) {
-            triggerCelebration(cand);
+          if (data && data.conversationId) {
+            loadConversations().catch(() => {});
+            showSwipeChatPrompt(cand, data.conversationId);
           } else {
-            showToast('Interest sent to ' + cand.displayName + '! 🎉');
+            showToast('Liked ' + cand.displayName + '!');
           }
           return;
         } catch (e) {}
@@ -11893,9 +11881,9 @@ export function renderClientAppHtml(): string {
           currentCardIndex++;
           renderDeck();
 
-          // Check for mutual match!
-          if (data && (data.isMutualMatch || data.isMatch)) {
-            triggerCelebration(candidate);
+          if ((action === 'LIKE' || action === 'SUPERLIKE') && data && data.conversationId) {
+            loadConversations().catch(() => {});
+            showSwipeChatPrompt(candidate, data.conversationId);
           }
         }, 180);
 
@@ -11929,10 +11917,62 @@ export function renderClientAppHtml(): string {
     }
 
     // -------------------------------------------------------------
-    // RESPONSIVE MATCHES & CHAT (DESKTOP TILE GRID + MOBILE LIST)
+    // RESPONSIVE CHATS (DESKTOP LIST + MOBILE LIST)
     // -------------------------------------------------------------
-    let allLoadedMatches = [];
-    let currentMatchFilter = 'ALL';
+    function showSwipeChatPrompt(candidate, conversationId) {
+      if (!candidate || !conversationId) return;
+      lastSwipedChatTarget = { candidate, conversationId };
+      const banner = document.getElementById('swipeChatPromptBanner');
+      if (!banner) return;
+      const name = candidate.displayName || 'Flatmate';
+      banner.innerHTML =
+        '<span>Liked <strong>' + escapeHtml(name) + '</strong> — chat is ready.</span>' +
+        '<div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">' +
+          '<button type="button" id="swipeStartChatBtn" class="discover-loc-banner-btn" style="background: #059669;" onclick="openDirectChatFromSwipe()">Start Chat 💬</button>' +
+          '<button type="button" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; border-radius: 10px;" onclick="dismissSwipeChatPrompt()" aria-label="Dismiss">✕</button>' +
+        '</div>';
+      banner.style.display = 'flex';
+    }
+
+    function dismissSwipeChatPrompt() {
+      const banner = document.getElementById('swipeChatPromptBanner');
+      if (banner) {
+        banner.style.display = 'none';
+        banner.innerHTML = '';
+      }
+      lastSwipedChatTarget = null;
+    }
+
+    async function openDirectChatFromSwipe() {
+      const target = lastSwipedChatTarget;
+      if (!target || !target.candidate) return;
+      const missingBasics = getMissingBasicFields(currentUser);
+      if (missingBasics.length > 0) {
+        showIncompleteRegModal(target.candidate.displayName, missingBasics);
+        return;
+      }
+      dismissSwipeChatPrompt();
+      navigateTab('chats');
+      await loadConversations();
+      const existing = allLoadedConversations.find(
+        (c) => c.id === target.conversationId || (c.participant && c.participant.id === target.candidate.userId)
+      );
+      if (existing) {
+        await openChatWithConversation(existing);
+      } else {
+        await openChatWithConversation({
+          id: target.conversationId,
+          participant: {
+            id: target.candidate.userId,
+            displayName: target.candidate.displayName,
+            avatarUrl: target.candidate.photos && target.candidate.photos[0] ? target.candidate.photos[0].photoUrl : target.candidate.avatarUrl,
+            verificationBadge: target.candidate.verificationBadge || 'UNVERIFIED',
+            isOnline: false
+          },
+          candidate: target.candidate
+        });
+      }
+    }
 
     function getModalityBadgeText(mod) {
       if (mod === 'MODALITY_1') return 'I have a room';
@@ -11968,26 +12008,9 @@ export function renderClientAppHtml(): string {
       '</span>';
     }
 
-    function hasSavedRoom(cand, matchObj) {
-      const room = (cand && cand.roomListing) || (matchObj && matchObj.roomListing) || null;
+    function hasSavedRoom(cand, roomFallbackObj) {
+      const room = (cand && cand.roomListing) || (roomFallbackObj && roomFallbackObj.roomListing) || null;
       return Boolean(room && isRoomLive(room));
-    }
-
-    function toggleMatchCardRoomView(userId) {
-      if (!userId) return;
-      const matchObj = allLoadedMatches.find(m => (m.candidate && m.candidate.userId === userId) || m.matchedUserId === userId);
-      if (matchCardViewModes[userId] !== 'room' && !(matchObj && hasSavedRoom(matchObj.candidate, matchObj))) {
-        return;
-      }
-      matchCardViewModes[userId] = matchCardViewModes[userId] === 'room' ? 'profile' : 'room';
-      renderFilteredMatches();
-    }
-
-    function stepMatchRoomPhoto(userId, delta, total) {
-      if (!userId || !total) return;
-      const curr = matchRoomPhotoIndices[userId] || 0;
-      matchRoomPhotoIndices[userId] = (curr + delta + total) % total;
-      renderFilteredMatches();
     }
 
     function toggleDeckCardRoomView(userId) {
@@ -12719,7 +12742,6 @@ export function renderClientAppHtml(): string {
 
     let allLoadedConversations = [];
     let activeConversationId = null;
-    let activeMatchId = null;
     let activeMessages = [];
     let chatSocket = null;
     let chatReconnectTimer = null;
@@ -12729,7 +12751,7 @@ export function renderClientAppHtml(): string {
     let partnerModalViewMode = 'profile';
     let partnerModalPhotoIndex = 0;
     let partnerModalCandidate = null;
-    let pendingUnmatchTarget = null;
+    let pendingBlockTarget = null;
 
     function formatChatTimestamp(isoStr) {
       if (!isoStr) return '';
@@ -12793,7 +12815,7 @@ export function renderClientAppHtml(): string {
           const isReconnect = chatReconnectAttempts > 0;
           chatReconnectAttempts = 0;
           if (isReconnect) {
-            loadMatches().catch(() => {});
+            loadConversations().catch(() => {});
             if (activeConversationId) {
               loadConversationMessages(activeConversationId).catch(() => {});
             }
@@ -12830,12 +12852,12 @@ export function renderClientAppHtml(): string {
 
     function updateUnreadBadges() {
       const totalUnread = allLoadedConversations.reduce((sum, c) => sum + (Number(c.unreadCount) || 0), 0);
-      const badge = document.getElementById('headerMatchesBadge');
+      const badge = document.getElementById('headerChatsBadge');
       if (badge) {
         badge.textContent = String(totalUnread > 0 ? totalUnread : allLoadedConversations.length);
         badge.style.display = (totalUnread > 0 || allLoadedConversations.length > 0) ? 'inline-block' : 'none';
       }
-      const pill = document.getElementById('matchesHeaderPill');
+      const pill = document.getElementById('chatsHeaderPill');
       if (pill) {
         pill.textContent = totalUnread > 0 ? (totalUnread + ' unread') : String(allLoadedConversations.length);
       }
@@ -12847,7 +12869,7 @@ export function renderClientAppHtml(): string {
         if (!msg || !msg.conversationId) return;
 
         const conv = allLoadedConversations.find((c) => c.id === msg.conversationId);
-        const isCurrentlyViewing = activeTabName === 'matches' && activeConversationId === msg.conversationId && document.getElementById('activeChatContainer')?.style.display === 'flex';
+        const isCurrentlyViewing = activeTabName === 'chats' && activeConversationId === msg.conversationId && document.getElementById('activeChatContainer')?.style.display === 'flex';
 
         if (conv) {
           conv.lastMessage = msg;
@@ -12857,7 +12879,7 @@ export function renderClientAppHtml(): string {
           }
           allLoadedConversations.sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
         } else {
-          loadMatches().catch(() => {});
+          loadConversations().catch(() => {});
         }
 
         if (activeConversationId === msg.conversationId) {
@@ -12872,7 +12894,7 @@ export function renderClientAppHtml(): string {
         }
 
         updateUnreadBadges();
-        renderFilteredMatches();
+        renderConversationsList();
         return;
       }
 
@@ -12908,14 +12930,14 @@ export function renderClientAppHtml(): string {
         if (conv && conv.participant) {
           conv.participant.isOnline = Boolean(payload.online);
         }
-        if (activeMatchPartner && activeMatchPartner.userId === payload.userId) {
+        if (activeChatPartner && activeChatPartner.userId === payload.userId) {
           const stEl = document.getElementById('chatStatus');
           if (stEl) {
             stEl.textContent = payload.online ? 'Online' : 'Offline';
             stEl.classList.toggle('is-offline', !payload.online);
           }
         }
-        renderFilteredMatches();
+        renderConversationsList();
         return;
       }
 
@@ -12931,102 +12953,83 @@ export function renderClientAppHtml(): string {
         return;
       }
 
-      if (eventName === 'MATCH_UNMATCHED') {
-        allLoadedMatches = allLoadedMatches.filter((m) => m.id !== payload.matchId && m.conversationId !== payload.conversationId);
-        allLoadedConversations = allLoadedConversations.filter((c) => c.id !== payload.conversationId && c.matchId !== payload.matchId);
+      if (eventName === 'USER_BLOCKED') {
+        const blockedIds = new Set([payload.blockerUserId, payload.blockedUserId].filter(Boolean));
+        allLoadedConversations = allLoadedConversations.filter((c) => {
+          if (payload.conversationId && c.id === payload.conversationId) return false;
+          if (c.participant && currentUser && c.participant.id !== currentUser.id && blockedIds.has(c.participant.id)) {
+            return false;
+          }
+          return true;
+        });
+        if (Array.isArray(candidates) && candidates.length > 0 && currentUser) {
+          const otherId = payload.blockerUserId === currentUser.id ? payload.blockedUserId : payload.blockerUserId;
+          if (otherId) {
+            candidates = candidates.filter((c) => c.userId !== otherId);
+            if (activeTabName === 'discover') renderDeck();
+          }
+        }
         if (activeConversationId && activeConversationId === payload.conversationId) {
-          setChatInputEnabled(false, 'This match has ended.');
-          showToast('Match ended');
-          closeChatAndBackToMatches();
+          setChatInputEnabled(false, 'This conversation is unavailable because a user was blocked.');
+          showToast('Conversation blocked');
+          closeChatAndBackToList();
         }
         updateUnreadBadges();
-        renderFilteredMatches();
+        renderConversationsList();
+        return;
+      }
+
+      if (eventName === 'USER_UNBLOCKED') {
+        loadConversations().catch(() => {});
+        loadBlockedUsers().catch(() => {});
       }
     }
 
-    async function loadMatches() {
+    async function loadConversations() {
       if (!currentToken || getMissingBasicFields(currentUser).length > 0) {
-        allLoadedMatches = [];
         allLoadedConversations = [];
-        const badge = document.getElementById('headerMatchesBadge');
+        const badge = document.getElementById('headerChatsBadge');
         if (badge) badge.style.display = 'none';
-        renderFilteredMatches();
+        renderConversationsList();
         return;
       }
       try {
-        const [convRes, matchRes] = await Promise.all([
-          fetch('/api/v1/conversations', { headers: { 'Authorization': 'Bearer ' + currentToken } }),
-          fetch('/api/v1/matches', { headers: { 'Authorization': 'Bearer ' + currentToken } })
-        ]);
+        const convRes = await fetch('/api/v1/conversations', {
+          headers: { 'Authorization': 'Bearer ' + currentToken }
+        });
         const convData = convRes.ok ? await convRes.json() : { conversations: [] };
-        const matchData = matchRes.ok ? await matchRes.json() : { matches: [] };
         allLoadedConversations = Array.isArray(convData.conversations) ? convData.conversations : [];
-        allLoadedMatches = Array.isArray(matchData.matches) ? matchData.matches : [];
         renderLocationPromptBanner(
-          'matchesLocationBanner',
-          matchData.viewerHasLocation !== false,
-          Boolean(matchData.viewerNeedsLocationReselect)
+          'chatsLocationBanner',
+          convData.viewerHasLocation !== false,
+          Boolean(convData.viewerNeedsLocationReselect)
         );
         updateUnreadBadges();
-        renderFilteredMatches();
+        renderConversationsList();
       } catch (e) {
-        allLoadedMatches = [];
         allLoadedConversations = [];
-        renderFilteredMatches();
+        renderConversationsList();
       }
     }
 
-    function filterMatchCards(modality, btnEl) {
-      currentMatchFilter = modality;
-      renderFilteredMatches();
-    }
+    let currentRenderedConversations = [];
 
-    let currentRenderedMatches = [];
-
-    function renderFilteredMatches() {
-      const matchIndexByPartner = new Map();
-      const matchMetaByPartner = new Map();
-      allLoadedMatches.forEach((m, i) => {
-        if (m && m.matchedUserId) {
-          matchIndexByPartner.set(m.matchedUserId, i);
-          matchMetaByPartner.set(m.matchedUserId, m);
-        }
-      });
-
-      currentRenderedMatches = allLoadedConversations
-        .map((c) => {
-          const partnerId = (c.participant && c.participant.id) || c.matchedUserId;
-          const m = matchMetaByPartner.get(partnerId);
-          return m
-            ? {
-                ...c,
-                ...(typeof m.distanceKm === 'number' ? { distanceKm: m.distanceKm } : {}),
-                ...(m.location ? { location: m.location } : {})
-              }
-            : c;
-        })
-        .sort((a, b) => {
-          const aId = (a.participant && a.participant.id) || a.matchedUserId;
-          const bId = (b.participant && b.participant.id) || b.matchedUserId;
-          const aIdx = matchIndexByPartner.has(aId) ? matchIndexByPartner.get(aId) : 999999;
-          const bIdx = matchIndexByPartner.has(bId) ? matchIndexByPartner.get(bId) : 999999;
-          return aIdx - bIdx;
-        });
-
-      renderDesktopMatches(currentRenderedMatches);
-      renderMobileMatches(currentRenderedMatches);
+    function renderConversationsList() {
+      currentRenderedConversations = [...allLoadedConversations];
+      renderDesktopConversations(currentRenderedConversations);
+      renderMobileConversations(currentRenderedConversations);
     }
 
     function openChatByIndex(idx) {
-      const item = currentRenderedMatches[idx];
-      if (item) return openChatWithMatch(item);
+      const item = currentRenderedConversations[idx];
+      if (item) return openChatWithConversation(item);
       return Promise.resolve();
     }
 
     function openCandidateByIndex(idx) {
-      const item = currentRenderedMatches[idx];
+      const item = currentRenderedConversations[idx];
       if (item) {
-        const partnerId = (item.participant && item.participant.id) || item.matchedUserId;
+        const partnerId = item.participant && item.participant.id;
         return viewPartnerProfileById(partnerId);
       }
       return Promise.resolve();
@@ -13034,16 +13037,16 @@ export function renderClientAppHtml(): string {
 
     function renderChatListRowHtml(conv, idx) {
       const p = conv.participant || {
-        id: conv.matchedUserId,
-        displayName: conv.matchedUserDisplayName || 'Flatmate',
-        avatarUrl: conv.matchedUserAvatarUrl,
+        id: '',
+        displayName: 'Flatmate',
+        avatarUrl: '',
         isOnline: false
       };
       const avatar = p.avatarUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80';
       const name = p.displayName || 'Flatmate';
       const lastMsg = conv.lastMessage;
       const snippet = lastMsg && lastMsg.content ? lastMsg.content : 'Say hello';
-      const ts = formatChatTimestamp((lastMsg && lastMsg.createdAt) || conv.lastMessageAt || conv.matchedAt);
+      const ts = formatChatTimestamp((lastMsg && lastMsg.createdAt) || conv.lastMessageAt);
       const unread = Number(conv.unreadCount) || 0;
 
       const distText = (typeof conv.distanceKm === 'number' && Number.isFinite(conv.distanceKm))
@@ -13071,8 +13074,8 @@ export function renderClientAppHtml(): string {
       '</div>';
     }
 
-    function renderDesktopMatches(conversations) {
-      const grid = document.getElementById('desktopMatchGrid');
+    function renderDesktopConversations(conversations) {
+      const grid = document.getElementById('desktopChatGrid');
       if (!grid) return;
 
       if (!currentToken) {
@@ -13081,7 +13084,7 @@ export function renderClientAppHtml(): string {
             '<div style="font-size: 38px;">🔒</div>' +
             '<h3 style="font-size: 18px; font-weight: 800;">Sign In to View Chats</h3>' +
             '<p style="font-size: 13.5px; color: var(--text-muted); max-width: 340px; line-height: 1.5;">' +
-              'Sign in to chat with your flatmate matches nearby.' +
+              'Sign in to chat with flatmates nearby.' +
             '</p>' +
             '<button class="btn btn-primary" onclick="navigateTab(&apos;profile&apos;)" style="border-radius: 12px;">Sign In →</button>' +
           '</div>';
@@ -13093,7 +13096,7 @@ export function renderClientAppHtml(): string {
         grid.innerHTML = 
           '<div style="background: var(--card-bg); border-radius: 14px; padding: 36px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;">' +
             '<div style="font-size: 38px;">✨</div>' +
-            '<h3 style="font-size: 18px; font-weight: 800; color: var(--text);">Complete your basic details to match and chat.</h3>' +
+            '<h3 style="font-size: 18px; font-weight: 800; color: var(--text);">Complete your basic details to connect and chat.</h3>' +
             '<ul class="incomplete-missing-list" style="width: 100%; max-width: 320px; margin: 4px 0;">' +
               missingBasics.map((key) => {
                 const meta = INTEREST_FIELD_META[key] || { key, label: key };
@@ -13111,7 +13114,7 @@ export function renderClientAppHtml(): string {
             '<div style="font-size: 38px;">💬</div>' +
             '<h3 style="font-size: 18px; font-weight: 800;">No conversations yet</h3>' +
             '<p style="font-size: 13.5px; color: var(--text-muted); max-width: 340px; line-height: 1.5;">' +
-              'When you match with someone in Discover, your chat will appear here.' +
+              'Like someone in Discover to start a chat right away.' +
             '</p>' +
             '<button class="btn btn-primary" onclick="navigateTab(&apos;discover&apos;)" style="border-radius: 12px;">Explore Discover →</button>' +
           '</div>';
@@ -13121,11 +13124,9 @@ export function renderClientAppHtml(): string {
       grid.innerHTML = conversations.map((conv, idx) => renderChatListRowHtml(conv, idx)).join('');
     }
 
-    function renderMobileMatches(conversations) {
-      const tray = document.getElementById('mobileNewMatchesTray');
+    function renderMobileConversations(conversations) {
       const list = document.getElementById('mobileConvList');
       if (!list) return;
-      if (tray) tray.style.display = 'none';
 
       if (!currentToken) {
         list.innerHTML = 
@@ -13142,7 +13143,7 @@ export function renderClientAppHtml(): string {
         list.innerHTML = 
           '<div style="background: var(--card-bg); border-radius: 14px; padding: 28px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;">' +
             '<div style="font-size: 32px;">✨</div>' +
-            '<p style="font-size: 13.5px; font-weight: 700; color: var(--text);">Complete your basic details to match and chat.</p>' +
+            '<p style="font-size: 13.5px; font-weight: 700; color: var(--text);">Complete your basic details to connect and chat.</p>' +
             '<ul class="incomplete-missing-list" style="width: 100%; max-width: 300px; margin: 2px 0;">' +
               missingBasics.map((key) => {
                 const meta = INTEREST_FIELD_META[key] || { key, label: key };
@@ -13252,38 +13253,37 @@ export function renderClientAppHtml(): string {
         const conv = allLoadedConversations.find((c) => c.id === convId);
         if (conv) conv.unreadCount = 0;
         updateUnreadBadges();
-        renderFilteredMatches();
+        renderConversationsList();
       } catch (e) {}
     }
 
-    async function openChatWithMatch(item) {
+    async function openChatWithConversation(item) {
       const missingBasics = getMissingBasicFields(currentUser);
       if (missingBasics.length > 0) {
-        const targetName = item && (item.participant?.displayName || item.matchedUserDisplayName || item.candidate?.displayName);
+        const targetName = item && (item.participant?.displayName || item.candidate?.displayName);
         showIncompleteRegModal(targetName, missingBasics);
         return;
       }
 
       const part = item && item.participant;
-      const partnerId = (part && part.id) || item.matchedUserId || (item.candidate && item.candidate.userId);
-      const partnerName = (part && part.displayName) || item.matchedUserDisplayName || (item.candidate && item.candidate.displayName) || 'Flatmate';
-      const partnerAvatar = (part && part.avatarUrl) || item.matchedUserAvatarUrl || (item.candidate && item.candidate.photos && item.candidate.photos[0] ? item.candidate.photos[0].photoUrl : '') || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80';
+      const partnerId = (part && part.id) || (item.candidate && item.candidate.userId);
+      const partnerName = (part && part.displayName) || (item.candidate && item.candidate.displayName) || 'Flatmate';
+      const partnerAvatar = (part && part.avatarUrl) || (item.candidate && item.candidate.photos && item.candidate.photos[0] ? item.candidate.photos[0].photoUrl : '') || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80';
 
-      const cachedMatch = allLoadedMatches.find((m) => m.matchedUserId === partnerId || m.conversationId === item.id);
-      activeMatchPartner = (cachedMatch && cachedMatch.candidate) || item.candidate || {
+      const cachedConv = allLoadedConversations.find((c) => c.id === item.id || (c.participant && c.participant.id === partnerId));
+      activeChatPartner = (cachedConv && cachedConv.candidate) || item.candidate || {
         userId: partnerId,
         displayName: partnerName,
         photos: [{ photoUrl: partnerAvatar }]
       };
-      activeMatchId = item.matchId || (cachedMatch && cachedMatch.id) || (item.participant ? '' : item.id) || '';
-      activeConversationId = (part ? item.id : (item.conversationId || (cachedMatch && cachedMatch.conversationId))) || '';
+      activeConversationId = (part ? item.id : (item.conversationId || (cachedConv && cachedConv.id))) || '';
       activeMessages = [];
 
       const chatMenu = document.getElementById('chatMoreMenu');
       if (chatMenu) chatMenu.classList.remove('active');
 
       const chatCont = document.getElementById('activeChatContainer');
-      const listCont = document.getElementById('matchesListingContainer');
+      const listCont = document.getElementById('chatsListingContainer');
       if (chatCont && listCont) {
         listCont.style.display = 'none';
         chatCont.style.display = 'flex';
@@ -13303,6 +13303,26 @@ export function renderClientAppHtml(): string {
         stream.innerHTML = '<div style="text-align: center; color: var(--text-muted); font-size: 13px; margin: auto 0;">Loading messages...</div>';
       }
 
+      if (!activeConversationId && partnerId && currentToken) {
+        try {
+          const createRes = await fetch('/api/v1/conversations', {
+            method: 'POST',
+            headers: {
+              'Authorization': 'Bearer ' + currentToken,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ targetUserId: partnerId })
+          });
+          if (createRes.ok) {
+            const createData = await createRes.json();
+            if (createData && createData.conversation && createData.conversation.id) {
+              activeConversationId = createData.conversation.id;
+              await loadConversations();
+            }
+          }
+        } catch (e) {}
+      }
+
       if (activeConversationId) {
         await loadConversationMessages(activeConversationId);
       } else if (stream) {
@@ -13310,11 +13330,11 @@ export function renderClientAppHtml(): string {
       }
     }
 
-    function closeChatAndBackToMatches() {
+    function closeChatAndBackToList() {
       activeConversationId = null;
       activeMessages = [];
       const chatCont = document.getElementById('activeChatContainer');
-      const listCont = document.getElementById('matchesListingContainer');
+      const listCont = document.getElementById('chatsListingContainer');
       if (chatCont && listCont) {
         chatCont.style.display = 'none';
         listCont.style.display = 'block';
@@ -13328,7 +13348,7 @@ export function renderClientAppHtml(): string {
       const room = partnerModalCandidate.roomListing || null;
       const isRoomView = hasRoom && partnerModalViewMode === 'room';
       body.setAttribute('data-view-mode', (isRoomView && room) ? 'room' : 'profile');
-      body.innerHTML = (isRoomView && room)
+      const cardHtml = (isRoomView && room)
         ? renderRoomCardContentHtml({
             userId: partnerModalCandidate.userId,
             room: room,
@@ -13343,6 +13363,11 @@ export function renderClientAppHtml(): string {
             toggleFn: 'togglePartnerModalRoomView',
             photoBoxClass: 'card-photo-box'
           });
+      const blockFooter =
+        '<div style="display: flex; justify-content: flex-end; margin-top: 12px;">' +
+          '<button type="button" id="partnerModalBlockBtn" class="btn btn-outline" style="color: var(--danger); border-color: rgba(239, 68, 68, 0.35); border-radius: 10px; font-size: 13px;" onclick="openBlockConfirmModal(partnerModalCandidate.userId, partnerModalCandidate.displayName, activeConversationId)">Block user</button>' +
+        '</div>';
+      body.innerHTML = cardHtml + blockFooter;
     }
 
     function togglePartnerModalRoomView() {
@@ -13359,8 +13384,8 @@ export function renderClientAppHtml(): string {
 
     async function viewPartnerProfileById(partnerId) {
       if (!partnerId) return;
-      const cachedMatch = allLoadedMatches.find((m) => m.matchedUserId === partnerId);
-      let cand = (cachedMatch && cachedMatch.candidate) || activeMatchPartner;
+      const cachedConv = allLoadedConversations.find((c) => c.participant && c.participant.id === partnerId);
+      let cand = (cachedConv && cachedConv.candidate) || activeChatPartner;
       if (!cand || !cand.modality) {
         try {
           const res = await fetch('/api/v1/profiles/' + encodeURIComponent(partnerId), {
@@ -13384,8 +13409,8 @@ export function renderClientAppHtml(): string {
     }
 
     function viewPartnerProfileFromChat() {
-      if (activeMatchPartner && activeMatchPartner.userId) {
-        viewPartnerProfileById(activeMatchPartner.userId);
+      if (activeChatPartner && activeChatPartner.userId) {
+        viewPartnerProfileById(activeChatPartner.userId);
       }
     }
 
@@ -13395,7 +13420,7 @@ export function renderClientAppHtml(): string {
     }
 
     function selectConversation(cand) {
-      openChatWithMatch({ candidate: cand, matchedUserDisplayName: cand.displayName, matchedUserId: cand.userId });
+      openChatWithConversation({ candidate: cand, participant: { id: cand.userId, displayName: cand.displayName, avatarUrl: cand.avatarUrl } });
     }
 
     function handleChatTyping() {
@@ -13418,7 +13443,7 @@ export function renderClientAppHtml(): string {
       }
       const missingBasics = getMissingBasicFields(currentUser);
       if (missingBasics.length > 0) {
-        showIncompleteRegModal(activeMatchPartner && activeMatchPartner.displayName, missingBasics);
+        showIncompleteRegModal(activeChatPartner && activeChatPartner.displayName, missingBasics);
         return;
       }
       if (!activeConversationId) {
@@ -13443,7 +13468,7 @@ export function renderClientAppHtml(): string {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (res.status === 403 && Array.isArray(data.invalidParams) && data.invalidParams.length > 0) {
-            showIncompleteRegModal(activeMatchPartner && activeMatchPartner.displayName, data.invalidParams.map((p) => p.name));
+            showIncompleteRegModal(activeChatPartner && activeChatPartner.displayName, data.invalidParams.map((p) => p.name));
           } else if (res.status === 403 || res.status === 404) {
             setChatInputEnabled(false, data.detail || 'This conversation is no longer active.');
             showToast(data.detail || 'Conversation unavailable');
@@ -13467,84 +13492,130 @@ export function renderClientAppHtml(): string {
           conv.lastMessageAt = data.createdAt;
           allLoadedConversations.sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
         }
-        renderFilteredMatches();
+        renderConversationsList();
       } catch (e) {
         showToast('Network error while sending message');
       }
     }
 
-    function triggerCelebration(partner) {
-      activeMatchPartner = partner;
-      document.getElementById('modalPartnerName').textContent = partner.displayName;
-      document.getElementById('modalMyImg').src = currentUser.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80';
-      document.getElementById('modalPartnerImg').src = partner.photos && partner.photos[0] ? partner.photos[0].photoUrl : partner.avatar;
-      document.getElementById('matchModal').classList.add('active');
-    }
-
-    function closeMatchModal() {
-      document.getElementById('matchModal').classList.remove('active');
-    }
-
-    async function openChatFromModal() {
-      const missingBasics = getMissingBasicFields(currentUser);
-      if (missingBasics.length > 0) {
-        closeMatchModal();
-        showIncompleteRegModal(activeMatchPartner && activeMatchPartner.displayName, missingBasics);
-        return;
-      }
-      closeMatchModal();
-      navigateTab('matches');
-      await loadMatches();
-      const targetConv = allLoadedConversations.find((c) => c.participant && activeMatchPartner && c.participant.id === activeMatchPartner.userId);
-      if (targetConv) {
-        await openChatWithMatch(targetConv);
-      } else {
-        await openChatWithMatch({ candidate: activeMatchPartner, matchedUserDisplayName: activeMatchPartner.displayName, matchedUserId: activeMatchPartner.userId });
-      }
-    }
-
-    function openUnmatchConfirmModal() {
-      pendingUnmatchTarget = {
-        matchId: activeMatchId,
-        conversationId: activeConversationId,
-        partnerName: (activeMatchPartner && activeMatchPartner.displayName) || 'this user'
+    function openBlockConfirmModal(targetUserId, partnerName, conversationId) {
+      const uid = targetUserId || (activeChatPartner && activeChatPartner.userId) || '';
+      const name = partnerName || (activeChatPartner && activeChatPartner.displayName) || 'this user';
+      const convId = conversationId !== undefined ? conversationId : activeConversationId;
+      pendingBlockTarget = {
+        userId: uid,
+        conversationId: convId,
+        partnerName: name
       };
-      const nameEl = document.getElementById('unmatchPartnerName');
-      if (nameEl) nameEl.textContent = pendingUnmatchTarget.partnerName;
-      const modal = document.getElementById('unmatchConfirmModal');
+      const nameEl = document.getElementById('blockPartnerName');
+      if (nameEl) nameEl.textContent = pendingBlockTarget.partnerName;
+      const modal = document.getElementById('blockConfirmModal');
       if (modal) modal.classList.add('active');
     }
 
-    function closeUnmatchConfirmModal() {
-      const modal = document.getElementById('unmatchConfirmModal');
+    function closeBlockConfirmModal() {
+      const modal = document.getElementById('blockConfirmModal');
       if (modal) modal.classList.remove('active');
-      pendingUnmatchTarget = null;
+      pendingBlockTarget = null;
     }
 
-    async function confirmUnmatch() {
-      const target = pendingUnmatchTarget;
-      closeUnmatchConfirmModal();
-      if (!target || !target.matchId || !currentToken) return;
+    async function confirmBlockUser() {
+      const target = pendingBlockTarget;
+      closeBlockConfirmModal();
+      if (!target || !target.userId || !currentToken) return;
 
       try {
-        const res = await fetch('/api/v1/matches/' + encodeURIComponent(target.matchId), {
+        const res = await fetch('/api/v1/safety/blocks', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + currentToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ targetUserId: target.userId, reason: 'Blocked by user' })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.detail || err.title || 'Could not block user');
+          return;
+        }
+        allLoadedConversations = allLoadedConversations.filter(
+          (c) => c.id !== target.conversationId && (!c.participant || c.participant.id !== target.userId)
+        );
+        if (Array.isArray(candidates) && candidates.length > 0) {
+          candidates = candidates.filter((c) => c.userId !== target.userId);
+          if (activeTabName === 'discover') renderDeck();
+        }
+        closePartnerProfileModal();
+        setChatInputEnabled(false, 'You blocked this user.');
+        closeChatAndBackToList();
+        updateUnreadBadges();
+        renderConversationsList();
+        loadBlockedUsers().catch(() => {});
+        showToast('Blocked ' + target.partnerName);
+      } catch (e) {
+        showToast('Network error while blocking user');
+      }
+    }
+
+    function renderBlockedUsersListHtml() {
+      if (!Array.isArray(blockedUsersList) || blockedUsersList.length === 0) {
+        return '<p style="font-size: 13px; color: var(--text-muted); margin: 0;">You haven&apos;t blocked anyone.</p>';
+      }
+      return blockedUsersList.map((b) => {
+        const avatar = b.avatarUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80';
+        const name = b.displayName || 'Buddy User';
+        return '<div class="blocked-user-row" data-blocked-user-id="' + escapeHtml(b.userId) + '" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border);">' +
+          '<div style="display: flex; align-items: center; gap: 10px; min-width: 0;">' +
+            '<img src="' + escapeHtml(avatar) + '" alt="' + escapeHtml(name) + '" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0;">' +
+            '<span style="font-size: 13.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHtml(name) + '</span>' +
+          '</div>' +
+          '<button type="button" class="btn btn-outline unblock-user-btn" style="padding: 6px 12px; font-size: 12px; border-radius: 10px; min-height: 36px; flex-shrink: 0;" onclick="unblockUserById(&apos;' + escapeHtml(b.userId) + '&apos;, &apos;' + escapeHtml(name) + '&apos;)">Unblock</button>' +
+        '</div>';
+      }).join('');
+    }
+
+    function updateBlockedUsersDom() {
+      const el = document.getElementById('blockedUsersListBody');
+      if (el) el.innerHTML = renderBlockedUsersListHtml();
+    }
+
+    async function loadBlockedUsers() {
+      if (!currentToken) {
+        blockedUsersList = [];
+        updateBlockedUsersDom();
+        return;
+      }
+      try {
+        const res = await fetch('/api/v1/safety/blocks', {
+          headers: { 'Authorization': 'Bearer ' + currentToken }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          blockedUsersList = Array.isArray(data.blocks) ? data.blocks : [];
+        }
+      } catch (e) {}
+      updateBlockedUsersDom();
+    }
+
+    async function unblockUserById(userId, displayName) {
+      if (!userId || !currentToken) return;
+      try {
+        const res = await fetch('/api/v1/safety/blocks/' + encodeURIComponent(userId), {
           method: 'DELETE',
           headers: { 'Authorization': 'Bearer ' + currentToken }
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          showToast(err.detail || err.title || 'Could not unmatch');
+          showToast(err.detail || err.title || 'Could not unblock user');
           return;
         }
-        allLoadedMatches = allLoadedMatches.filter((m) => m.id !== target.matchId);
-        allLoadedConversations = allLoadedConversations.filter((c) => c.id !== target.conversationId && c.matchId !== target.matchId);
-        setChatInputEnabled(false, 'You unmatched with this user.');
-        closeChatAndBackToMatches();
-        updateUnreadBadges();
-        renderFilteredMatches();
-        showToast('Unmatched with ' + target.partnerName);
+        blockedUsersList = blockedUsersList.filter((b) => b.userId !== userId);
+        updateBlockedUsersDom();
+        await loadConversations().catch(() => {});
+        loadFeed().catch(() => {});
+        showToast('Unblocked ' + (displayName || 'user'));
       } catch (e) {
-        showToast('Network error while unmatching');
+        showToast('Network error while unblocking user');
       }
     }
 
@@ -13686,9 +13757,9 @@ export function renderClientAppHtml(): string {
           closePhotoViewer();
           return;
         }
-        const unmatchModal = document.getElementById('unmatchConfirmModal');
-        if (unmatchModal && unmatchModal.classList.contains('active')) {
-          closeUnmatchConfirmModal();
+        const blockModal = document.getElementById('blockConfirmModal');
+        if (blockModal && blockModal.classList.contains('active')) {
+          closeBlockConfirmModal();
           return;
         }
         const partnerModal = document.getElementById('partnerProfileModal');

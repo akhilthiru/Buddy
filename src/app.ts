@@ -328,7 +328,7 @@ export class BuddyApp {
           usersCount: db.users.size,
           profilesCount: db.userProfiles.size,
           listingsCount: db.roomListings.size,
-          matchesCount: db.matches.length,
+          conversationsCount: db.conversations.length,
         },
       });
     }
@@ -337,6 +337,7 @@ export class BuddyApp {
       '/',
       '/app',
       '/discover',
+      '/chats',
       '/matches',
       '/profile',
       '/profile/room',
@@ -735,29 +736,25 @@ export class BuddyApp {
     }
 
     // ==========================================
-    // DOMAIN 6: MATCHES
-    // ==========================================
-    if (method === 'GET' && path === '/api/v1/matches') {
-      this.authenticate(req);
-      const maxDistanceKm = this.parseMaxDistanceQuery(req.query.maxDistanceKm);
-      const matches = MessagingService.listMatches(req.user!.userId, { maxDistanceKm });
-      return json(200, matches);
-    }
-
-    const matchDeleteMatch = this.matchRoute('/api/v1/matches/:matchId', path);
-    if (method === 'DELETE' && matchDeleteMatch.matched) {
-      this.authenticate(req);
-      MessagingService.unmatch(req.user!.userId, matchDeleteMatch.params.matchId);
-      return noContent();
-    }
-
-    // ==========================================
     // DOMAIN 7: CONVERSATIONS & MESSAGING
     // ==========================================
     if (method === 'GET' && path === '/api/v1/conversations') {
       this.authenticate(req);
-      const convs = MessagingService.listConversations(req.user!.userId);
-      return json(200, { conversations: convs });
+      const maxDistanceKm =
+        req.query.maxDistanceKm !== undefined
+          ? this.parseMaxDistanceQuery(req.query.maxDistanceKm)
+          : undefined;
+      const result = MessagingService.listConversations(req.user!.userId, {
+        ...(maxDistanceKm !== undefined ? { maxDistanceKm } : {}),
+      });
+      return json(200, result);
+    }
+
+    if (method === 'POST' && path === '/api/v1/conversations') {
+      this.authenticate(req);
+      const targetUserId = req.body.targetUserId || req.body.participantUserId || req.body.candidateUserId;
+      const conversation = MessagingService.createOrGetConversation(req.user!.userId, targetUserId);
+      return json(201, { conversation });
     }
 
     const msgListMatch = this.matchRoute('/api/v1/conversations/:conversationId/messages', path);
@@ -845,6 +842,12 @@ export class BuddyApp {
     // ==========================================
     // DOMAIN 9: TRUST & SAFETY
     // ==========================================
+    if (method === 'GET' && path === '/api/v1/safety/blocks') {
+      this.authenticate(req);
+      const blocks = SafetyService.listBlockedUsers(req.user!.userId);
+      return json(200, { blocks });
+    }
+
     if (method === 'POST' && path === '/api/v1/safety/blocks') {
       this.authenticate(req);
       const targetUserId = req.body.targetUserId || req.body.blockedUserId;

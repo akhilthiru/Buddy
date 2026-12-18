@@ -467,43 +467,43 @@ describe('Location-Based Matching & Pan-India Geolocation Suite', () => {
       ['high-score-800m', 'low-score-500m', 'farther-3km', 'no-loc']
     );
 
-    // 6. Matches endpoint proximity sort & radius filter
-    const matchId1 = 'test-match-ind-' + Date.now();
-    const matchId2 = 'test-match-wf-' + Date.now();
-    db.matches.push(
+    // 6. Conversations endpoint proximity sort & radius filter
+    const convId1 = 'test-conv-ind-' + Date.now();
+    const convId2 = 'test-conv-wf-' + Date.now();
+    db.conversations.push(
       {
-        id: matchId1,
+        id: convId1,
         user1Id: viewerBlr.userId,
         user2Id: candIndiranagar.userId,
-        matchedAt: new Date(),
+        lastMessageAt: new Date(),
+        createdAt: new Date(),
         updatedAt: new Date(),
         status: 'ACTIVE',
-        compatibilityScore: 88,
       },
       {
-        id: matchId2,
+        id: convId2,
         user1Id: viewerBlr.userId,
         user2Id: candWhitefield.userId,
-        matchedAt: new Date(),
+        lastMessageAt: new Date(),
+        createdAt: new Date(),
         updatedAt: new Date(),
         status: 'ACTIVE',
-        compatibilityScore: 95,
       }
     );
 
-    const matchesAll = await request('GET', '/api/v1/matches?maxDistanceKm=all', {
+    const convsAll = await request('GET', '/api/v1/conversations?maxDistanceKm=all', {
       headers: { Authorization: `Bearer ${viewerBlr.token}` },
     });
-    assert.equal(matchesAll.statusCode, 200);
-    assert.equal(matchesAll.body.matches[0].matchedUserId, candIndiranagar.userId, 'Nearest match first despite lower score');
-    assert.equal(matchesAll.body.matches[0].location?.latitude, undefined, 'Match must not expose latitude');
-    assert.equal(matchesAll.body.matches[0].candidate?.location?.latitude, undefined, 'Match candidate must not expose latitude');
+    assert.equal(convsAll.statusCode, 200);
+    assert.equal(convsAll.body.conversations[0].participant.id, candIndiranagar.userId, 'Nearest conversation first');
+    assert.equal(convsAll.body.conversations[0].location?.latitude, undefined, 'Conversation must not expose latitude');
+    assert.equal(convsAll.body.conversations[0].candidate?.location?.latitude, undefined, 'Conversation candidate must not expose latitude');
 
-    const matches10 = await request('GET', '/api/v1/matches?maxDistanceKm=10', {
+    const convs10 = await request('GET', '/api/v1/conversations?maxDistanceKm=10', {
       headers: { Authorization: `Bearer ${viewerBlr.token}` },
     });
-    assert.equal(matches10.body.matches.length, 1);
-    assert.equal(matches10.body.matches[0].matchedUserId, candIndiranagar.userId);
+    assert.equal(convs10.body.conversations.length, 1);
+    assert.equal(convs10.body.conversations[0].participant.id, candIndiranagar.userId);
 
     // 7. Preference persistence for maxDistanceKm
     const prefPut = await request('PUT', '/api/v1/preferences/me', {

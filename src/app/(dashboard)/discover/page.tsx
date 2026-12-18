@@ -3,12 +3,11 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api/client';
-import { DiscoveryCardItem, CandidateDetailResponse, MatchItem } from '@/lib/api/types';
+import { DiscoveryCardItem, CandidateDetailResponse } from '@/lib/api/types';
 import { MatchCard } from '@/components/features/MatchCard';
 import { InteractionControls } from '@/components/features/InteractionControls';
 import { FilterDrawer, FilterState } from '@/components/features/FilterDrawer';
 import { ProfileDetailModal } from '@/components/features/ProfileDetailModal';
-import { MatchCelebrationModal } from '@/components/features/MatchCelebrationModal';
 import { Button } from '@/components/ui/Button';
 
 export default function DiscoverPage() {
@@ -29,8 +28,7 @@ export default function DiscoverPage() {
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
   const [detailCandidate, setDetailCandidate] = useState<CandidateDetailResponse | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
-  const [celebrationMatch, setCelebrationMatch] = useState<MatchItem | null>(null);
-  const [isCelebrationOpen, setIsCelebrationOpen] = useState<boolean>(false);
+  const [chatPrompt, setChatPrompt] = useState<{ displayName: string; conversationId: string } | null>(null);
 
   // Active filters
   const [activeFilters, setActiveFilters] = useState<FilterState>({
@@ -83,25 +81,12 @@ export default function DiscoverPage() {
           clientMutationId: `mut-${Date.now()}`,
         });
 
-        if (response.isMutualMatch && response.match) {
-          setCelebrationMatch(response.match);
-          setIsCelebrationOpen(true);
+        if ((action === 'LIKE' || action === 'SUPERLIKE') && response.conversationId) {
+          setChatPrompt({ displayName: swipedCard.displayName, conversationId: response.conversationId });
         }
       } catch {
-        // Fallback demo match
         if (action === 'LIKE' || action === 'SUPERLIKE') {
-          setCelebrationMatch({
-            id: 'match-' + Date.now(),
-            matchedUserId: swipedCard.userId,
-            matchedUserDisplayName: swipedCard.displayName,
-            matchedUserAvatarUrl:
-              swipedCard.photos?.[0]?.photoUrl ||
-              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-            compatibilityScore: swipedCard.compatibilityScore,
-            matchedAt: new Date().toISOString(),
-            conversationId: 'conv-001',
-          });
-          setIsCelebrationOpen(true);
+          setChatPrompt({ displayName: swipedCard.displayName, conversationId: 'conv-001' });
         }
       }
     },
@@ -136,7 +121,7 @@ export default function DiscoverPage() {
   // Keyboard navigation shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isDetailOpen || isFilterOpen || isCelebrationOpen) return;
+      if (isDetailOpen || isFilterOpen) return;
 
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -158,7 +143,7 @@ export default function DiscoverPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [executeSwipe, isDetailOpen, isFilterOpen, isCelebrationOpen]);
+  }, [executeSwipe, isDetailOpen, isFilterOpen]);
 
   // Touch handlers for swipe physics
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -240,6 +225,27 @@ export default function DiscoverPage() {
           <span>Filters</span>
         </button>
       </div>
+
+      {/* Direct Chat Banner after Swipe */}
+      {chatPrompt && (
+        <div className="w-full max-w-md md:max-w-4xl mb-3 px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+          <span className="text-xs font-semibold text-emerald-900">
+            Liked <strong>{chatPrompt.displayName}</strong> — chat is ready.
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => router.push(`/chat/${chatPrompt.conversationId}`)}
+            >
+              Start Chat
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setChatPrompt(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Main Discovery Deck / Split Inspector Layout */}
       <div className="w-full max-w-md md:max-w-4xl grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
@@ -405,13 +411,6 @@ export default function DiscoverPage() {
         />
       )}
 
-      {/* Mutual Match Celebration Dialog */}
-      <MatchCelebrationModal
-        isOpen={isCelebrationOpen}
-        onClose={() => setIsCelebrationOpen(false)}
-        match={celebrationMatch}
-        onOpenChat={(convId) => router.push(`/chat/${convId}`)}
-      />
     </div>
   );
 }

@@ -947,7 +947,7 @@ export const DEMO_ACCOUNTS: DemoAccountSpec[] = [
   },
 ];
 
-const DEMO_MATCH_PAIRS: Array<{
+const DEMO_CONVERSATION_PAIRS: Array<{
   num: number;
   userAIndex: number;
   userBIndex: number;
@@ -959,7 +959,7 @@ const DEMO_MATCH_PAIRS: Array<{
     userAIndex: 1,
     userBIndex: 4,
     score: 94,
-    starterMessage: 'Hey Diya! Glad we matched — is the Koramangala 4th Block room still open for next month?',
+    starterMessage: 'Hey Diya! Is the Koramangala 4th Block room still open for next month?',
   },
   {
     num: 2,
@@ -986,7 +986,7 @@ const DEMO_MATCH_PAIRS: Array<{
 
 export function seedDemoData(targetDb: InMemoryDb = db): {
   usersCount: number;
-  matchesCount: number;
+  conversationsCount: number;
   roomsCount: number;
 } {
   const now = new Date();
@@ -1108,37 +1108,29 @@ export function seedDemoData(targetDb: InMemoryDb = db): {
     }
   }
 
-  for (const pair of DEMO_MATCH_PAIRS) {
-    const u1 = userIdsByIndex.get(pair.userAIndex);
-    const u2 = userIdsByIndex.get(pair.userBIndex);
-    if (!u1 || !u2) continue;
+  for (const pair of DEMO_CONVERSATION_PAIRS) {
+    const u1Raw = userIdsByIndex.get(pair.userAIndex);
+    const u2Raw = userIdsByIndex.get(pair.userBIndex);
+    if (!u1Raw || !u2Raw) continue;
+    const [u1, u2] = u1Raw < u2Raw ? [u1Raw, u2Raw] : [u2Raw, u1Raw];
 
-    const existingMatch = targetDb.matches.find(
-      (m) => (m.user1Id === u1 && m.user2Id === u2) || (m.user1Id === u2 && m.user2Id === u1)
-    );
-    const matchId = existingMatch ? existingMatch.id : demoUuid('d5000001', pair.num);
-    if (!existingMatch) {
-      targetDb.matches.push({
-        id: matchId,
-        user1Id: u1,
-        user2Id: u2,
-        compatibilityScore: pair.score,
-        status: 'ACTIVE',
-        matchedAt: now,
-        updatedAt: now,
+    if (!targetDb.discoverySwipes.some((s) => s.actorUserId === u1Raw && s.targetUserId === u2Raw)) {
+      targetDb.discoverySwipes.push({
+        id: demoUuid('d5000001', pair.num),
+        actorUserId: u1Raw,
+        targetUserId: u2Raw,
+        action: 'LIKE',
+        createdAt: now,
       });
-    } else {
-      existingMatch.status = 'ACTIVE';
-      existingMatch.compatibilityScore = pair.score;
-      existingMatch.updatedAt = now;
     }
 
-    const existingConv = targetDb.conversations.find((c) => c.matchId === matchId);
+    const existingConv = targetDb.conversations.find(
+      (c) => (c.user1Id === u1 && c.user2Id === u2) || (c.user1Id === u2 && c.user2Id === u1)
+    );
     const convId = existingConv ? existingConv.id : demoUuid('d6000001', pair.num);
     if (!existingConv) {
       targetDb.conversations.push({
         id: convId,
-        matchId,
         user1Id: u1,
         user2Id: u2,
         status: 'ACTIVE',
@@ -1153,7 +1145,7 @@ export function seedDemoData(targetDb: InMemoryDb = db): {
       targetDb.messages.push({
         id: demoUuid('d7000001', pair.num),
         conversationId: convId,
-        senderUserId: u1,
+        senderUserId: u1Raw,
         content: pair.starterMessage,
         status: 'SENT',
         createdAt: now,
@@ -1163,7 +1155,7 @@ export function seedDemoData(targetDb: InMemoryDb = db): {
 
   return {
     usersCount: DEMO_ACCOUNTS.length,
-    matchesCount: DEMO_MATCH_PAIRS.length,
+    conversationsCount: DEMO_CONVERSATION_PAIRS.length,
     roomsCount: DEMO_ACCOUNTS.filter((a) => Boolean(a.room)).length,
   };
 }
@@ -1178,7 +1170,7 @@ async function runCli(): Promise<void> {
   }
 
   console.log(
-    `✔ Seeded ${summary.usersCount} demo profiles (${summary.roomsCount} rooms, ${summary.matchesCount} pre-existing matches) [${pgConnected ? 'PostgreSQL' : 'In-Memory'}].`
+    `✔ Seeded ${summary.usersCount} demo profiles (${summary.roomsCount} rooms, ${summary.conversationsCount} conversations) [${pgConnected ? 'PostgreSQL' : 'In-Memory'}].`
   );
   console.log('Demo Credentials (OTP: 123456):');
   for (const acc of DEMO_ACCOUNTS.slice(0, 7)) {

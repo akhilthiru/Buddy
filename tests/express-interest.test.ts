@@ -180,34 +180,21 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
       body: JSON.stringify({ candidateUserId: candidateId, action: 'LIKE' }),
     });
     assert.equal(okLike.status, 200);
+    const swipeBody = (await okLike.json()) as any;
+    assert.ok(swipeBody.conversationId);
 
-    // Candidate swipes back so a mutual match + conversation is created
-    const candLike = await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${candAuth.session.accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ candidateUserId: actor96Auth.session.user.id, action: 'LIKE' }),
-    });
-    assert.equal(candLike.status, 200);
-    const matchBody = (await candLike.json()) as any;
-    assert.equal(matchBody.isMutualMatch, true);
-    assert.ok(matchBody.conversationId);
-
-    // Match listing, conversations, messages, and send message MUST succeed at 96% with isOnboardingCompleted: false when all 4 basics are filled
-    const actorMatchesRes = await fetch(`${baseUrl}/api/v1/matches`, {
-      headers: { Authorization: `Bearer ${actor96Auth.session.accessToken}` },
-    });
-    assert.equal(actorMatchesRes.status, 200);
+    // Conversations, messages, and send message MUST succeed immediately at 96% with isOnboardingCompleted: false when all 4 basics are filled
     const actorConvsRes = await fetch(`${baseUrl}/api/v1/conversations`, {
       headers: { Authorization: `Bearer ${actor96Auth.session.accessToken}` },
     });
     assert.equal(actorConvsRes.status, 200);
-    const actorSendRes = await fetch(`${baseUrl}/api/v1/conversations/${matchBody.conversationId}/messages`, {
+    const actorSendRes = await fetch(`${baseUrl}/api/v1/conversations/${swipeBody.conversationId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${actor96Auth.session.accessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: 'Hi! Excited to connect.' }),
     });
     assert.equal(actorSendRes.status, 201);
-    const actorMsgsRes = await fetch(`${baseUrl}/api/v1/conversations/${matchBody.conversationId}/messages`, {
+    const actorMsgsRes = await fetch(`${baseUrl}/api/v1/conversations/${swipeBody.conversationId}/messages`, {
       headers: { Authorization: `Bearer ${actor96Auth.session.accessToken}` },
     });
     assert.equal(actorMsgsRes.status, 200);
@@ -236,16 +223,18 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
     });
     assert.equal(blockedLike.status, 403);
     const blockedBody = (await blockedLike.json()) as any;
-    assert.ok(blockedBody.detail.includes('Complete your basic details to match and chat.'));
+    assert.ok(blockedBody.detail.includes('Complete your basic details to connect and chat.'));
     assert.deepEqual(
       blockedBody.invalidParams.map((p: any) => p.name),
       ['photo', 'modality']
     );
 
-    const blockedMatches = await fetch(`${baseUrl}/api/v1/matches`, {
-      headers: { Authorization: `Bearer ${incompleteActorAuth.session.accessToken}` },
+    const blockedDirectChat = await fetch(`${baseUrl}/api/v1/conversations`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${incompleteActorAuth.session.accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetUserId: candidateId }),
     });
-    assert.equal(blockedMatches.status, 403);
+    assert.equal(blockedDirectChat.status, 403);
     const blockedConvs = await fetch(`${baseUrl}/api/v1/conversations`, {
       headers: { Authorization: `Bearer ${incompleteActorAuth.session.accessToken}` },
     });
@@ -376,10 +365,9 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
       'profileContainer',
       'view-profile',
       'view-discover',
-      'view-matches',
-      'matchesListingContainer',
-      'desktopMatchGrid',
-      'mobileNewMatchesTray',
+      'view-chats',
+      'chatsListingContainer',
+      'desktopChatGrid',
       'mobileConvList',
       'activeChatContainer',
       'chatName',
@@ -389,15 +377,12 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
       'chatInputBox',
       'cardStack',
       'actionControls',
+      'swipeChatPromptBanner',
       'incompleteRegModal',
       'incompletePromptName',
       'incompletePromptDesc',
       'incompleteMissingFieldsList',
       'incompleteGoToProfileBtn',
-      'modalPartnerName',
-      'modalMyImg',
-      'modalPartnerImg',
-      'matchModal',
     ];
     essentialIds.forEach((id) => makeEl(id));
 
@@ -520,8 +505,8 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
     assert.equal(elements.get('interestErr_displayName').textContent, '');
     assert.equal(elements.get('interestErr_gender').textContent, '');
 
-    // Verify Match listing and Chat also show "Complete your basic details to match and chat." while missing basics
-    vm.runInContext(`openChatWithMatch({ matchedUserId: 'x', matchedUserDisplayName: 'Vikram Menon' })`, ctx);
+    // Verify Chat shows "Complete your basic details to connect and chat." while missing basics
+    vm.runInContext(`openChatWithConversation({ id: 'x', participant: { id: 'x', displayName: 'Vikram Menon' } })`, ctx);
     assert.equal(elements.get('incompleteRegModal').classList.contains('active'), true);
     assert.equal(elements.get('activeChatContainer').style.display, undefined);
     vm.runInContext(`closeIncompleteRegModal()`, ctx);
@@ -544,14 +529,7 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
     assert.equal(elements.get('overviewRow_profModality').classList.contains('is-field-error'), false, 'Modality highlight clears after save');
     assert.deepEqual(Array.from(exported.getMissing()), []);
 
-    // Seed cand -> actor mutual swipe so actor's LIKE creates a real match & conversation
-    await fetch(`${baseUrl}/api/v1/discovery/swipe`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${candAuth.session.accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetUserId: actorAuth.session.user.id, action: 'LIKE' }),
-    });
-
-    // Return to Discover WITHOUT page reload -> Express Interest goes through normally!
+    // Return to Discover WITHOUT page reload -> Express Interest goes through & unlocks chat directly without mutual swipe!
     exported.navigateTab('discover');
     await vm.runInContext(`executeSwipeAction(document.getElementById('deck-card-0'), 'LIKE')`, ctx);
     await new Promise((r) => setTimeout(r, 240));
@@ -566,8 +544,8 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
     });
     const convsData = await convsRes.json();
     const realConv = (convsData.conversations || [])[0];
-    assert.ok(realConv && realConv.id, 'Real conversation created from mutual match');
-    await vm.runInContext(`openChatWithMatch(${JSON.stringify(realConv)})`, ctx);
+    assert.ok(realConv && realConv.id, 'Direct conversation created immediately from single LIKE swipe');
+    await vm.runInContext(`openChatWithConversation(${JSON.stringify(realConv)})`, ctx);
     assert.equal(elements.get('activeChatContainer').style.display, 'flex', 'Chat must open once 4 basic fields are filled without refresh');
     elements.get('chatInputBox').value = 'Hey Vikram!';
     await vm.runInContext(`sendChatMessage()`, ctx);
@@ -581,9 +559,9 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
     assert.ok(html.includes('box-shadow: none;'), 'Flat cards use no box-shadow');
     assert.equal(html.includes('aria-label="Voice call"'), false, 'Voice call button removed from chat header');
     assert.equal(html.includes('aria-label="Video call"'), false, 'Video call button removed from chat header');
-    assert.ok(html.includes('aria-label="More options"') && html.includes('aria-label="Back to matches"'), 'Chat header uses icon-based action buttons');
+    assert.ok(html.includes('aria-label="More options"') && html.includes('aria-label="Back to chats"'), 'Chat header uses icon-based action buttons');
     assert.ok(html.includes(':root[data-theme="dark"]'), 'Dark mode token overrides supported');
-    assert.ok(html.includes('Complete your basic details to match and chat.'), 'Short unified gating prompt copy present');
+    assert.ok(html.includes('Complete your basic details to connect and chat.'), 'Short unified gating prompt copy present');
     assert.equal(html.includes('← Back to Matches'), false, 'Verbose back text button replaced by icon button');
   });
 });

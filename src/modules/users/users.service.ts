@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { db } from '../../database/in-memory-db.ts';
 import { NotFoundError, BadRequestError } from '../../common/errors/problem-details.ts';
 import { LocationService } from '../locations/location.service.ts';
+import { SafetyService } from '../safety/safety.service.ts';
 import {
   LocalPhotoStorageService,
   saveProfilePhoto,
@@ -327,13 +328,7 @@ export class UsersService {
   }
 
   static getCandidateProfile(requestingUserId: string, candidateUserId: string): UserProfileResponse {
-    // Check block
-    const isBlocked = db.userBlocks.some(
-      (b) =>
-        (b.blockerUserId === requestingUserId && b.blockedUserId === candidateUserId) ||
-        (b.blockerUserId === candidateUserId && b.blockedUserId === requestingUserId)
-    );
-    if (isBlocked) {
+    if (SafetyService.isBlockedBetween(requestingUserId, candidateUserId)) {
       throw new NotFoundError('Candidate profile not found or unavailable');
     }
 

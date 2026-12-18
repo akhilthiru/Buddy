@@ -287,37 +287,22 @@ describe('End-to-End User Discovery Journeys (All 4 Modalities)', () => {
     assert.ok(compRes.body.vectors.sleep.affinityScore >= 0.8, 'Sleep affinity should be high');
     assert.ok(compRes.body.vectors.substances.affinityScore >= 0.9, 'Substances affinity should be high');
 
-    // Step 9: Mathews swipes LIKE on Anil (FR-18)
+    // Step 9: Mathews swipes LIKE on Anil -> direct conversation created right away (FR-18)
     const swipe1 = await request('POST', '/api/v1/discovery/swipe', {
       headers: { Authorization: `Bearer ${mathews.token}` },
       body: { candidateUserId: anil.userId, action: 'LIKE', clientMutationId: 'm1-swipe-01' },
     });
     assert.strictEqual(swipe1.statusCode, 200);
-    assert.strictEqual(swipe1.body.isMutualMatch, false, 'First swipe should not yet be a mutual match');
+    const conversationId = swipe1.body.conversationId;
+    assert.ok(conversationId, 'Conversation ID created immediately on LIKE swipe without mutual match');
 
-    // Step 10: Anil reviews feed, inspects Mathews' listing, and swipes LIKE on Mathews (FR-20, FR-26)
-    const anilFeed = await request('GET', '/api/v1/discovery/feed', {
-      headers: { Authorization: `Bearer ${anil.token}` },
-    });
-    assert.strictEqual(anilFeed.statusCode, 200);
-    assert.strictEqual(anilFeed.body.cards[0].userId, mathews.userId);
-
-    const swipe2 = await request('POST', '/api/v1/discovery/swipe', {
-      headers: { Authorization: `Bearer ${anil.token}` },
-      body: { candidateUserId: mathews.userId, action: 'LIKE', clientMutationId: 'm2-swipe-01' },
-    });
-    assert.strictEqual(swipe2.statusCode, 200);
-    assert.strictEqual(swipe2.body.isMutualMatch, true, 'Mutual match triggered atomically!');
-    const conversationId = swipe2.body.conversationId;
-    assert.ok(conversationId, 'Conversation ID created upon mutual match');
-
-    // Step 11: Mathews verifies Mutual Match list & unlocks 1-on-1 chat (FR-21, FR-22)
-    const matchesRes = await request('GET', '/api/v1/matches', {
+    // Step 10: Mathews verifies Chats list & unlocks 1-on-1 chat (FR-21, FR-22)
+    const convsRes = await request('GET', '/api/v1/conversations', {
       headers: { Authorization: `Bearer ${mathews.token}` },
     });
-    assert.strictEqual(matchesRes.statusCode, 200);
-    assert.strictEqual(matchesRes.body.totalCount, 1);
-    assert.strictEqual(matchesRes.body.matches[0].matchedUserId, anil.userId);
+    assert.strictEqual(convsRes.statusCode, 200);
+    assert.strictEqual(convsRes.body.totalCount, 1);
+    assert.strictEqual(convsRes.body.conversations[0].participant.id, anil.userId);
 
     // Step 12: Mathews sends message introducing room in Kowdiar (FR-22)
     const sendMsg = await request('POST', `/api/v1/conversations/${conversationId}/messages`, {
@@ -461,14 +446,12 @@ describe('End-to-End User Discovery Journeys (All 4 Modalities)', () => {
     assert.strictEqual(breakdown.body.dealbreakerFailed, false);
     assert.ok(breakdown.body.vectors.substances.affinityScore >= 0.85);
 
-    // Step 7: Rahul swipes LIKE and receives instant Mutual Match celebration payload (FR-18, FR-20, FR-21)
+    // Step 7: Rahul swipes LIKE and receives immediate direct conversation ID
     const swipeRes = await request('POST', '/api/v1/discovery/swipe', {
       headers: { Authorization: `Bearer ${rahul.token}` },
       body: { candidateUserId: jithin.userId, action: 'LIKE', clientMutationId: 'rah-01' },
     });
     assert.strictEqual(swipeRes.statusCode, 200);
-    assert.strictEqual(swipeRes.body.isMutualMatch, true);
-    assert.ok(swipeRes.body.matchId);
     assert.ok(swipeRes.body.conversationId);
   });
 
@@ -563,19 +546,14 @@ describe('End-to-End User Discovery Journeys (All 4 Modalities)', () => {
     assert.strictEqual(farzanaFeed.body.cards[0].userId, sneha.userId);
     assert.strictEqual(farzanaFeed.body.cards[0].modality, 'MODALITY_3');
 
-    // Step 4: Farzana swipes LIKE, then Sneha swipes LIKE -> Mutual Match
-    await request('POST', '/api/v1/discovery/swipe', {
+    // Step 4: Farzana swipes LIKE on Sneha -> immediate direct chat unlocked
+    const farzanaSwipe = await request('POST', '/api/v1/discovery/swipe', {
       headers: { Authorization: `Bearer ${farzana.token}` },
       body: { candidateUserId: sneha.userId, action: 'LIKE', clientMutationId: 'farz-01' },
     });
-
-    const snehaSwipe = await request('POST', '/api/v1/discovery/swipe', {
-      headers: { Authorization: `Bearer ${sneha.token}` },
-      body: { candidateUserId: farzana.userId, action: 'LIKE', clientMutationId: 'sneh-01' },
-    });
-    assert.strictEqual(snehaSwipe.statusCode, 200);
-    assert.strictEqual(snehaSwipe.body.isMutualMatch, true);
-    const convId = snehaSwipe.body.conversationId;
+    assert.strictEqual(farzanaSwipe.statusCode, 200);
+    const convId = farzanaSwipe.body.conversationId;
+    assert.ok(convId);
 
     // Step 5: Test DPDP Contact Harvesting Scanner (FR-23): Attempt to leak raw phone number in chat
     const leakedMsg = await request('POST', `/api/v1/conversations/${convId}/messages`, {
@@ -743,19 +721,14 @@ describe('End-to-End User Discovery Journeys (All 4 Modalities)', () => {
     });
     assert.strictEqual(secondRewind.statusCode, 400);
 
-    // Step 6: Adarsh swipes LIKE on Rohit, Rohit swipes LIKE on Adarsh -> Mutual Match
-    await request('POST', '/api/v1/discovery/swipe', {
+    // Step 6: Adarsh swipes LIKE on Rohit -> immediate direct chat
+    const adarshSwipe = await request('POST', '/api/v1/discovery/swipe', {
       headers: { Authorization: `Bearer ${adarsh.token}` },
       body: { candidateUserId: rohit.userId, action: 'LIKE', clientMutationId: 'ad-like-01' },
     });
-
-    const rohitSwipe = await request('POST', '/api/v1/discovery/swipe', {
-      headers: { Authorization: `Bearer ${rohit.token}` },
-      body: { candidateUserId: adarsh.userId, action: 'LIKE', clientMutationId: 'ro-like-01' },
-    });
-    assert.strictEqual(rohitSwipe.statusCode, 200);
-    assert.strictEqual(rohitSwipe.body.isMutualMatch, true);
-    const convId = rohitSwipe.body.conversationId;
+    assert.strictEqual(adarshSwipe.statusCode, 200);
+    const convId = adarshSwipe.body.conversationId;
+    assert.ok(convId);
 
     // Step 7: Adarsh & Rohit coordinate apartment search via in-app chat (FR-22)
     const adarshMsg = await request('POST', `/api/v1/conversations/${convId}/messages`, {

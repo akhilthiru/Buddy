@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
-import { db, type DbMessage } from '../../database/in-memory-db.ts';
+import { db, type DbConversation, type DbMessage } from '../../database/in-memory-db.ts';
 import { ContentFilter } from './content.filter.ts';
 import { wsGateway } from './websocket.gateway.ts';
+import { SafetyService } from '../safety/safety.service.ts';
 import { isRoomLive, getMissingBasicFields } from '../../lib/profile-progress.ts';
 import { LocationService, type ProfileLocationRecord } from '../locations/location.service.ts';
 import {
@@ -13,7 +14,6 @@ import {
 import type {
   ChatMessageItem,
   ConversationItem,
-  MatchItem,
 } from './messaging.types.ts';
 
 export class MessagingService {
@@ -22,15 +22,12 @@ export class MessagingService {
     const missingFields = getMissingBasicFields(profile);
     if (missingFields.length > 0) {
       throw new RegistrationIncompleteError(
-        `Complete your basic details to match and chat. Missing: ${missingFields.join(', ')}`,
+        `Complete your basic details to connect and chat. Missing: ${missingFields.join(', ')}`,
         missingFields.map((name) => ({ name, reason: 'Required' }))
       );
     }
   }
 
-  /**
-   * Lists mutual matches for user (FR-20).
-   */
   private static calculateAge(birthDate: Date): number {
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
@@ -41,16 +38,259 @@ export class MessagingService {
     return age;
   }
 
-  static listMatches(
+  private static buildConversationItem(
+    conv: DbConversation,
+    userId: string,
+    viewerLocation?: ProfileLocationRecord
+  ): { item: ConversationItem; partnerLocation?: ProfileLocationRecord } {
+    const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
+    const partnerProfile = db.userProfiles.get(partnerId);
+    const partnerLifestyle = db.lifestyleProfiles.get(partnerId);
+    const rawPartnerRoom = db.roomListings.get(partnerId);
+    const partnerRoom = rawPartnerRoom && isRoomLive(rawPartnerRoom) ? rawPartnerRoom : undefined;
+
+    const partnerLocation: ProfileLocationRecord | undefined = partnerProfile
+      ? partnerProfile.location ||
+        LocationService.normalizeProfileLocation(
+          undefined,
+          (partnerProfile as any).preferredLocations,
+          partnerProfile.preferredSuburbs
+        )
+      : undefined;
+    const publicLocation = LocationService.toPublicLocation(
+      partnerLocation,
+      partnerProfile?.preferredSuburbs
+    );
+
+    const primaryPhoto = partnerProfile?.photos?.[0]?.photoUrl;
+    const avatarUrl = partnerProfile?.avatarUrl || primaryPhoto;
+    const age = partnerProfile?.birthDate ? this.calculateAge(partnerProfile.birthDate) : undefined;
+
+    const highlights: string[] = [];
+    if (partnerLifestyle) {
+      if (partnerLifestyle.sleep.sleepPattern === 'EARLY_BIRD') highlights.push('Early Bird');
+      else if (partnerLifestyle.sleep.sleepPattern === 'NIGHT_OWL') highlights.push('Night Owl');
+      if (partnerLifestyle.cleanliness.cleanlinessLevel === 'METICULOUS') highlights.push('Clean & Organized');
+      if (partnerLifestyle.dietary.dietType === 'STRICT_VEGETARIAN') highlights.push('Vegetarian');
+      else if (partnerLifestyle.dietary.dietType === 'NON_VEGETARIAN') highlights.push('Non-Veg Friendly');
+      if (partnerLifestyle.substances.smokingHabit === 'NON_SMOKER_STRICT') highlights.push('Non-Smoker');
+      if ((partnerLifestyle as any).household?.householdVibe === 'QUIET_SANCTUARY') highlights.push('Quiet Sanctuary');
+      else if ((partnerLifestyle as any).household?.householdVibe === 'SOCIALLY_ACTIVE') highlights.push('Socially Active');
+    }
+
+    const roomListingPayload = partnerRoom
+      ? {
+          id: partnerRoom.id,
+          userId: partnerRoom.userId,
+          roomAvailable: Boolean(partnerRoom.roomAvailable),
+          propertyType: partnerRoom.propertyType,
+          configuration: partnerRoom.configuration,
+          locationLocality: partnerRoom.locationLocality,
+          locationCity: partnerRoom.locationCity,
+          sharingCount: partnerRoom.sharingCount,
+          bathroomType: partnerRoom.bathroomType,
+          monthlyRent: partnerRoom.monthlyRent,
+          securityDeposit: partnerRoom.securityDeposit,
+          maintenanceCharges: partnerRoom.maintenanceCharges,
+          utilityBilling: partnerRoom.utilityBilling,
+          availableFrom: partnerRoom.availableFrom,
+          minimumStayMonths: partnerRoom.minimumStayMonths,
+          locationSuburb: partnerRoom.locationSuburb,
+          amenities: partnerRoom.amenities || [],
+          furnishings: partnerRoom.furnishings || [],
+          parking: partnerRoom.parking,
+          maxOccupants: partnerRoom.maxOccupants,
+          bedsAvailable: partnerRoom.bedsAvailable,
+          petsAllowed: partnerRoom.petsAllowed,
+          entryTimeType: partnerRoom.entryTimeType,
+          entryCurfewTime: partnerRoom.entryCurfewTime,
+          visitorsPolicy: partnerRoom.visitorsPolicy,
+          substancePolicy: partnerRoom.substancePolicy,
+          cookingAllowed: partnerRoom.cookingAllowed,
+          noticePeriodValue: partnerRoom.noticePeriodValue,
+          noticePeriodUnit: partnerRoom.noticePeriodUnit,
+          photos: [...(partnerRoom.photos || [])].sort((a, b) => a.orderIndex - b.orderIndex),
+        }
+      : undefined;
+
+    const lifestylePayload = partnerLifestyle
+      ? {
+          sleepPattern: partnerLifestyle.sleep?.sleepPattern,
+          cleanlinessLevel: partnerLifestyle.cleanliness?.cleanlinessLevel,
+          dietType: partnerLifestyle.dietary?.dietType,
+          smokingHabit: partnerLifestyle.substances?.smokingHabit,
+          alcoholHabit: partnerLifestyle.substances?.alcoholHabit,
+          householdVibe: (partnerLifestyle as any).household?.householdVibe,
+          guestFrequency: partnerLifestyle.social?.guestFrequency,
+          billsHabit: (partnerLifestyle as any).household?.billsHabit,
+          sharingHabit: (partnerLifestyle as any).household?.sharingHabit,
+          workMode: partnerLifestyle.work?.workMode,
+        }
+      : undefined;
+
+    let distanceKm: number | undefined;
+    if (
+      viewerLocation &&
+      typeof viewerLocation.latitude === 'number' &&
+      typeof viewerLocation.longitude === 'number' &&
+      partnerLocation &&
+      typeof partnerLocation.latitude === 'number' &&
+      typeof partnerLocation.longitude === 'number'
+    ) {
+      distanceKm = Math.round(
+        LocationService.calculateHaversineKm(
+          viewerLocation.latitude,
+          viewerLocation.longitude,
+          partnerLocation.latitude,
+          partnerLocation.longitude
+        ) * 10
+      ) / 10;
+    }
+
+    const candidateObj = {
+      userId: partnerId,
+      displayName: partnerProfile ? partnerProfile.displayName : 'Buddy User',
+      age,
+      gender: partnerProfile?.gender,
+      occupation: partnerProfile?.occupation,
+      collegeOrCompany: partnerProfile?.collegeOrCompany,
+      bio: partnerProfile?.bio,
+      modality: partnerProfile?.modality,
+      preferredGender: partnerProfile?.preferredGender,
+      moveInFlexibility: partnerProfile?.moveInFlexibility,
+      verificationBadge: partnerProfile?.verificationBadge,
+      location: publicLocation,
+      ...(distanceKm !== undefined ? { distanceKm } : {}),
+      preferredSuburbs: partnerProfile?.preferredSuburbs || [],
+      minBudget: partnerProfile?.minBudget,
+      maxBudget: partnerProfile?.maxBudget,
+      interests: partnerProfile?.interests || [],
+      lifestyle: lifestylePayload,
+      photos: partnerProfile?.photos || [],
+      topHighlights: highlights.slice(0, 3),
+      avatarUrl,
+      hasRoom: Boolean(partnerRoom),
+      roomListing: roomListingPayload,
+    };
+
+    const messages = db.messages
+      .filter((m) => m.conversationId === conv.id)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const lastMsg = messages[0];
+
+    const unreadCount = db.messages.filter(
+      (m) => m.conversationId === conv.id && m.senderUserId !== userId && m.status !== 'READ'
+    ).length;
+
+    const item: ConversationItem = {
+      id: conv.id,
+      participant: {
+        id: partnerId,
+        displayName: partnerProfile ? partnerProfile.displayName : 'Buddy User',
+        avatarUrl,
+        verificationBadge: partnerProfile ? partnerProfile.verificationBadge : 'UNVERIFIED',
+        isOnline: wsGateway.isUserOnline(partnerId),
+      },
+      lastMessage: lastMsg
+        ? {
+            id: lastMsg.id,
+            conversationId: lastMsg.conversationId,
+            senderUserId: lastMsg.senderUserId,
+            content: lastMsg.content,
+            status: lastMsg.status,
+            createdAt: lastMsg.createdAt.toISOString(),
+            readAt: lastMsg.readAt?.toISOString(),
+            warningNotice: lastMsg.warningNotice,
+          }
+        : undefined,
+      status: conv.status,
+      lastMessageAt: conv.lastMessageAt.toISOString(),
+      unreadCount,
+      location: publicLocation,
+      ...(distanceKm !== undefined ? { distanceKm } : {}),
+      hasRoom: Boolean(partnerRoom),
+      roomListing: roomListingPayload,
+      candidate: candidateObj,
+    };
+
+    return { item, partnerLocation };
+  }
+
+  /**
+   * Creates or returns a direct 1-on-1 conversation without requiring a mutual match.
+   */
+  static createOrGetConversation(userId: string, targetUserId: string): ConversationItem {
+    if (!targetUserId) {
+      throw new BadRequestError('targetUserId is required');
+    }
+    if (userId === targetUserId) {
+      throw new BadRequestError('Cannot start a conversation with yourself');
+    }
+
+    this.assertBasicDetailsComplete(userId);
+
+    const targetUser = db.users.get(targetUserId);
+    if (!targetUser || targetUser.status !== 'ACTIVE') {
+      throw new NotFoundError('Target user is not active on Buddy');
+    }
+
+    if (SafetyService.isBlockedBetween(userId, targetUserId)) {
+      throw new ForbiddenError('Messaging is disabled because one of the users has blocked the other.');
+    }
+
+    const [user1Id, user2Id] =
+      userId < targetUserId ? [userId, targetUserId] : [targetUserId, userId];
+
+    let conv = db.conversations.find(
+      (c) =>
+        (c.user1Id === user1Id && c.user2Id === user2Id) ||
+        (c.user1Id === user2Id && c.user2Id === user1Id)
+    );
+
+    const now = new Date();
+    if (!conv) {
+      conv = {
+        id: crypto.randomUUID(),
+        user1Id,
+        user2Id,
+        status: 'ACTIVE',
+        lastMessageAt: now,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.conversations.push(conv);
+    } else if (conv.status !== 'ACTIVE') {
+      conv.status = 'ACTIVE';
+      conv.updatedAt = now;
+    }
+
+    const viewerProfile = db.userProfiles.get(userId);
+    const viewerLocation = viewerProfile
+      ? viewerProfile.location ||
+        LocationService.normalizeProfileLocation(
+          undefined,
+          (viewerProfile as any).preferredLocations,
+          viewerProfile.preferredSuburbs
+        )
+      : undefined;
+
+    return this.buildConversationItem(conv, userId, viewerLocation).item;
+  }
+
+  /**
+   * Lists active conversations for the user, excluding blocked pairs (FR-22, FR-24).
+   */
+  static listConversations(
     userId: string,
     opts?: { maxDistanceKm?: number | null }
   ): {
-    matches: MatchItem[];
+    conversations: ConversationItem[];
     totalCount: number;
     viewerHasLocation: boolean;
     viewerNeedsLocationReselect: boolean;
   } {
     this.assertBasicDetailsComplete(userId);
+
     const viewerProfile = db.userProfiles.get(userId);
     const viewerLocation: ProfileLocationRecord | undefined = viewerProfile
       ? viewerProfile.location ||
@@ -61,269 +301,48 @@ export class MessagingService {
         )
       : undefined;
 
-    const userMatches = db.matches.filter(
-      (m) => m.status === 'ACTIVE' && (m.user1Id === userId || m.user2Id === userId)
+    const userConvs = db.conversations
+      .filter((c) => {
+        if (c.status === 'TERMINATED') return false;
+        if (c.user1Id !== userId && c.user2Id !== userId) return false;
+        const partnerId = c.user1Id === userId ? c.user2Id : c.user1Id;
+        if (SafetyService.isBlockedBetween(userId, partnerId)) return false;
+        return true;
+      })
+      .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime());
+
+    const built = userConvs.map((conv) => this.buildConversationItem(conv, userId, viewerLocation));
+
+    let conversations: ConversationItem[];
+    let viewerHasLocation = Boolean(
+      viewerLocation &&
+        typeof viewerLocation.latitude === 'number' &&
+        typeof viewerLocation.longitude === 'number'
     );
 
-    const rawMatches = userMatches.map((m) => {
-      const partnerId = m.user1Id === userId ? m.user2Id : m.user1Id;
-      const partnerProfile = db.userProfiles.get(partnerId);
-      const partnerLifestyle = db.lifestyleProfiles.get(partnerId);
-      const rawPartnerRoom = db.roomListings.get(partnerId);
-      const partnerRoom = rawPartnerRoom && isRoomLive(rawPartnerRoom) ? rawPartnerRoom : undefined;
-      const conv = db.conversations.find((c) => c.matchId === m.id);
-      const partnerLocation: ProfileLocationRecord | undefined = partnerProfile
-        ? partnerProfile.location ||
-          LocationService.normalizeProfileLocation(
-            undefined,
-            (partnerProfile as any).preferredLocations,
-            partnerProfile.preferredSuburbs
-          )
-        : undefined;
-      const publicLocation = LocationService.toPublicLocation(partnerLocation, partnerProfile?.preferredSuburbs);
-
-      const highlights: string[] = [];
-      if (partnerLifestyle) {
-        if (partnerLifestyle.sleep.sleepPattern === 'EARLY_BIRD') highlights.push('Early Bird');
-        else if (partnerLifestyle.sleep.sleepPattern === 'NIGHT_OWL') highlights.push('Night Owl');
-        if (partnerLifestyle.cleanliness.cleanlinessLevel === 'METICULOUS') highlights.push('Clean & Organized');
-        if (partnerLifestyle.dietary.dietType === 'STRICT_VEGETARIAN') highlights.push('Vegetarian');
-        else if (partnerLifestyle.dietary.dietType === 'NON_VEGETARIAN') highlights.push('Non-Veg Friendly');
-        if (partnerLifestyle.substances.smokingHabit === 'NON_SMOKER_STRICT') highlights.push('Non-Smoker');
-        if ((partnerLifestyle as any).household?.householdVibe === 'QUIET_SANCTUARY') highlights.push('Quiet Sanctuary');
-        else if ((partnerLifestyle as any).household?.householdVibe === 'SOCIALLY_ACTIVE') highlights.push('Socially Active');
-      }
-
-      const age = partnerProfile?.birthDate ? this.calculateAge(partnerProfile.birthDate) : undefined;
-      const primaryPhoto = partnerProfile?.photos?.[0]?.photoUrl;
-      const avatarUrl = partnerProfile?.avatarUrl || primaryPhoto;
-
-      const roomListingPayload = partnerRoom
-        ? {
-            id: partnerRoom.id,
-            userId: partnerRoom.userId,
-            roomAvailable: Boolean(partnerRoom.roomAvailable),
-            propertyType: partnerRoom.propertyType,
-            configuration: partnerRoom.configuration,
-            locationLocality: partnerRoom.locationLocality,
-            locationCity: partnerRoom.locationCity,
-            sharingCount: partnerRoom.sharingCount,
-            bathroomType: partnerRoom.bathroomType,
-            monthlyRent: partnerRoom.monthlyRent,
-            securityDeposit: partnerRoom.securityDeposit,
-            maintenanceCharges: partnerRoom.maintenanceCharges,
-            utilityBilling: partnerRoom.utilityBilling,
-            availableFrom: partnerRoom.availableFrom,
-            minimumStayMonths: partnerRoom.minimumStayMonths,
-            locationSuburb: partnerRoom.locationSuburb,
-            amenities: partnerRoom.amenities || [],
-            furnishings: partnerRoom.furnishings || [],
-            parking: partnerRoom.parking,
-            maxOccupants: partnerRoom.maxOccupants,
-            bedsAvailable: partnerRoom.bedsAvailable,
-            petsAllowed: partnerRoom.petsAllowed,
-            entryTimeType: partnerRoom.entryTimeType,
-            entryCurfewTime: partnerRoom.entryCurfewTime,
-            visitorsPolicy: partnerRoom.visitorsPolicy,
-            substancePolicy: partnerRoom.substancePolicy,
-            cookingAllowed: partnerRoom.cookingAllowed,
-            noticePeriodValue: partnerRoom.noticePeriodValue,
-            noticePeriodUnit: partnerRoom.noticePeriodUnit,
-            photos: [...(partnerRoom.photos || [])].sort((a, b) => a.orderIndex - b.orderIndex),
-          }
-        : undefined;
-
-      const lifestylePayload = partnerLifestyle
-        ? {
-            sleepPattern: partnerLifestyle.sleep?.sleepPattern,
-            cleanlinessLevel: partnerLifestyle.cleanliness?.cleanlinessLevel,
-            dietType: partnerLifestyle.dietary?.dietType,
-            smokingHabit: partnerLifestyle.substances?.smokingHabit,
-            alcoholHabit: partnerLifestyle.substances?.alcoholHabit,
-            householdVibe: (partnerLifestyle as any).household?.householdVibe,
-            guestFrequency: partnerLifestyle.social?.guestFrequency,
-            billsHabit: (partnerLifestyle as any).household?.billsHabit,
-            sharingHabit: (partnerLifestyle as any).household?.sharingHabit,
-            workMode: partnerLifestyle.work?.workMode,
-          }
-        : undefined;
-
-      const candidateObj = {
-        userId: partnerId,
-        displayName: partnerProfile ? partnerProfile.displayName : 'Buddy User',
-        age,
-        gender: partnerProfile?.gender,
-        occupation: partnerProfile?.occupation,
-        collegeOrCompany: partnerProfile?.collegeOrCompany,
-        bio: partnerProfile?.bio,
-        modality: partnerProfile?.modality,
-        preferredGender: partnerProfile?.preferredGender,
-        moveInFlexibility: partnerProfile?.moveInFlexibility,
-        verificationBadge: partnerProfile?.verificationBadge,
-        location: publicLocation,
-        preferredSuburbs: partnerProfile?.preferredSuburbs || [],
-        minBudget: partnerProfile?.minBudget,
-        maxBudget: partnerProfile?.maxBudget,
-        interests: partnerProfile?.interests || [],
-        lifestyle: lifestylePayload,
-        photos: partnerProfile?.photos || [],
-        topHighlights: highlights.slice(0, 3),
-        avatarUrl,
-        hasRoom: Boolean(partnerRoom),
-        roomListing: roomListingPayload,
-      };
-
-      const item: MatchItem = {
-        id: m.id,
-        matchedUserId: partnerId,
-        matchedUserDisplayName: partnerProfile ? partnerProfile.displayName : 'Buddy User',
-        matchedUserAvatarUrl: avatarUrl,
-        compatibilityScore: m.compatibilityScore,
-        matchedAt: m.matchedAt.toISOString(),
-        conversationId: conv ? conv.id : '',
-        age,
-        gender: partnerProfile?.gender,
-        occupation: partnerProfile?.occupation,
-        collegeOrCompany: partnerProfile?.collegeOrCompany,
-        bio: partnerProfile?.bio,
-        modality: partnerProfile?.modality,
-        preferredGender: partnerProfile?.preferredGender,
-        moveInFlexibility: partnerProfile?.moveInFlexibility,
-        verificationBadge: partnerProfile?.verificationBadge,
-        location: publicLocation,
-        preferredSuburbs: partnerProfile?.preferredSuburbs,
-        minBudget: partnerProfile?.minBudget,
-        maxBudget: partnerProfile?.maxBudget,
-        interests: partnerProfile?.interests || [],
-        lifestyle: lifestylePayload,
-        topHighlights: highlights.slice(0, 3),
-        photos: partnerProfile?.photos,
-        hasRoom: Boolean(partnerRoom),
-        roomListing: roomListingPayload,
-        candidate: candidateObj,
-      };
-
-      return {
-        item,
-        location: partnerLocation,
-        compatibilityScore: m.compatibilityScore,
-        userId: partnerId,
-      };
-    });
-
-    const { items: sorted, viewerHasLocation } = LocationService.sortAndFilterByDistance(
-      viewerLocation,
-      rawMatches,
-      opts?.maxDistanceKm ?? null
-    );
-
-    const matches: MatchItem[] = sorted.map((entry) => {
-      const m = entry.item;
-      if (entry.distanceKm !== undefined) {
-        m.distanceKm = entry.distanceKm;
-        if (m.candidate) m.candidate.distanceKm = entry.distanceKm;
-      }
-      return m;
-    });
+    if (opts && opts.maxDistanceKm !== undefined) {
+      const sorted = LocationService.sortAndFilterByDistance(
+        viewerLocation,
+        built.map((b) => ({
+          item: b.item,
+          location: b.partnerLocation,
+          compatibilityScore: 100,
+          userId: b.item.participant.id,
+        })),
+        opts.maxDistanceKm
+      );
+      viewerHasLocation = sorted.viewerHasLocation;
+      conversations = sorted.items.map((entry) => entry.item);
+    } else {
+      conversations = built.map((b) => b.item);
+    }
 
     return {
-      matches,
-      totalCount: matches.length,
+      conversations,
+      totalCount: conversations.length,
       viewerHasLocation,
       viewerNeedsLocationReselect: Boolean(viewerLocation?.needsReselect),
     };
-  }
-
-  /**
-   * Unmatches a partner: deletes the match record, terminates the conversation
-   * (removing it from both users' lists & disabling messaging), and notifies both users live.
-   */
-  static unmatch(userId: string, matchId: string): { matchId: string; conversationId?: string } {
-    const matchIndex = db.matches.findIndex((m) => m.id === matchId);
-    if (matchIndex === -1) {
-      throw new NotFoundError('Match not found');
-    }
-
-    const match = db.matches[matchIndex];
-    if (match.user1Id !== userId && match.user2Id !== userId) {
-      throw new ForbiddenError('You are not a participant in this match');
-    }
-
-    const partnerId = match.user1Id === userId ? match.user2Id : match.user1Id;
-    db.matches.splice(matchIndex, 1);
-
-    const conv = db.conversations.find(
-      (c) =>
-        c.matchId === match.id ||
-        ((c.user1Id === match.user1Id && c.user2Id === match.user2Id) ||
-          (c.user1Id === match.user2Id && c.user2Id === match.user1Id))
-    );
-    if (conv) {
-      conv.status = 'TERMINATED';
-      conv.matchId = '';
-      conv.updatedAt = new Date();
-    }
-
-    const payload = { matchId: match.id, conversationId: conv ? conv.id : '' };
-    wsGateway.sendToUser(userId, 'MATCH_UNMATCHED', payload);
-    wsGateway.sendToUser(partnerId, 'MATCH_UNMATCHED', payload);
-
-    return { matchId: match.id, conversationId: conv?.id };
-  }
-
-  /**
-   * Lists active conversations for the user with unread counters (FR-22, FR-24).
-   */
-  static listConversations(userId: string): ConversationItem[] {
-    this.assertBasicDetailsComplete(userId);
-    const userConvs = db.conversations
-      .filter((c) => c.status !== 'TERMINATED' && (c.user1Id === userId || c.user2Id === userId))
-      .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime());
-
-    return userConvs.map((conv) => {
-      const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
-      const partnerProfile = db.userProfiles.get(partnerId);
-      const primaryPhoto = partnerProfile?.photos?.[0]?.photoUrl;
-      const avatarUrl = partnerProfile?.avatarUrl || primaryPhoto;
-
-      // Last message
-      const messages = db.messages
-        .filter((m) => m.conversationId === conv.id)
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      const lastMsg = messages[0];
-
-      // Unread count (only incoming messages not yet READ)
-      const unreadCount = db.messages.filter(
-        (m) => m.conversationId === conv.id && m.senderUserId !== userId && m.status !== 'READ'
-      ).length;
-
-      return {
-        id: conv.id,
-        matchId: conv.matchId,
-        participant: {
-          id: partnerId,
-          displayName: partnerProfile ? partnerProfile.displayName : 'Buddy User',
-          avatarUrl,
-          verificationBadge: partnerProfile ? partnerProfile.verificationBadge : 'UNVERIFIED',
-          isOnline: wsGateway.isUserOnline(partnerId),
-        },
-        lastMessage: lastMsg
-          ? {
-              id: lastMsg.id,
-              conversationId: lastMsg.conversationId,
-              senderUserId: lastMsg.senderUserId,
-              content: lastMsg.content,
-              status: lastMsg.status,
-              createdAt: lastMsg.createdAt.toISOString(),
-              readAt: lastMsg.readAt?.toISOString(),
-              warningNotice: lastMsg.warningNotice,
-            }
-          : undefined,
-        status: conv.status,
-        lastMessageAt: conv.lastMessageAt.toISOString(),
-        unreadCount,
-      };
-    });
   }
 
   /**
@@ -336,6 +355,7 @@ export class MessagingService {
     );
     for (const conv of activeConvs) {
       const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
+      if (SafetyService.isBlockedBetween(userId, partnerId)) continue;
       const deliveredIds: string[] = [];
       for (const m of db.messages) {
         if (m.conversationId === conv.id && m.senderUserId === partnerId && m.status === 'SENT') {
@@ -371,6 +391,10 @@ export class MessagingService {
     this.assertBasicDetailsComplete(userId);
 
     const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
+    if (conv.status === 'TERMINATED' || SafetyService.isBlockedBetween(userId, partnerId)) {
+      throw new ForbiddenError('This conversation is no longer active because a user was blocked.');
+    }
+
     const now = new Date();
     const messageIds: string[] = [];
 
@@ -421,15 +445,18 @@ export class MessagingService {
 
     this.assertBasicDetailsComplete(senderUserId);
 
+    const recipientUserId = conv.user1Id === senderUserId ? conv.user2Id : conv.user1Id;
+    if (SafetyService.isBlockedBetween(senderUserId, recipientUserId)) {
+      throw new ForbiddenError('Messaging is disabled because one of the users has blocked the other.');
+    }
+
     if (conv.status !== 'ACTIVE') {
       throw new ForbiddenError(
         conv.status === 'TERMINATED'
-          ? 'This conversation is no longer active due to an unmatch or block.'
+          ? 'This conversation is no longer active because a user was blocked.'
           : 'This conversation has been archived.'
       );
     }
-
-    const recipientUserId = conv.user1Id === senderUserId ? conv.user2Id : conv.user1Id;
 
     // DPDP contact harvesting filter
     const warningNotice = ContentFilter.scanForContactDetails(content);

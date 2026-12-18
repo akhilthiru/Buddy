@@ -62,7 +62,7 @@ function createSandbox() {
   const viewIds = [
     'view-registration',
     'view-discover',
-    'view-matches',
+    'view-chats',
     'view-room',
     'view-profile',
     'view-profile-completion',
@@ -142,8 +142,11 @@ function createSandbox() {
     if (url.startsWith('/api/v1/discovery/feed')) {
       return { ok: true, status: 200, json: async () => ({ cards: [] }) };
     }
-    if (url.startsWith('/api/v1/matches')) {
-      return { ok: true, status: 200, json: async () => ({ matches: [] }) };
+    if (url.startsWith('/api/v1/conversations')) {
+      return { ok: true, status: 200, json: async () => ({ conversations: [] }) };
+    }
+    if (url.startsWith('/api/v1/safety/blocks')) {
+      return { ok: true, status: 200, json: async () => ({ blocks: [] }) };
     }
     if (url.startsWith('/api/v1/lifestyle/me')) {
       return { ok: false, status: 404, json: async () => ({}) };
@@ -267,7 +270,7 @@ function createSandboxFromStorage(
   const viewIds = [
     'view-registration',
     'view-discover',
-    'view-matches',
+    'view-chats',
     'view-room',
     'view-profile',
     'view-profile-completion',
@@ -317,7 +320,8 @@ function createSandboxFromStorage(
         return { ok: true, status: 200, json: async () => nextProf };
       }
       if (url.startsWith('/api/v1/discovery/feed')) return { ok: true, status: 200, json: async () => ({ cards: [] }) };
-      if (url.startsWith('/api/v1/matches')) return { ok: true, status: 200, json: async () => ({ matches: [] }) };
+      if (url.startsWith('/api/v1/conversations')) return { ok: true, status: 200, json: async () => ({ conversations: [] }) };
+      if (url.startsWith('/api/v1/safety/blocks')) return { ok: true, status: 200, json: async () => ({ blocks: [] }) };
       return { ok: false, status: 404, json: async () => ({}) };
     },
   };
