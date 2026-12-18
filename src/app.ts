@@ -10,7 +10,7 @@ import { DiscoveryService } from './modules/discovery/discovery.service.ts';
 import { LocationService } from './modules/locations/location.service.ts';
 import { MessagingService } from './modules/messaging/messaging.service.ts';
 import { ListingsService } from './modules/listings/listings.service.ts';
-import { roomPhotoStorage } from './modules/storage/photo-storage.service.ts';
+import { roomPhotoStorage, profilePhotoStorage } from './modules/storage/photo-storage.service.ts';
 import { isRoomLive } from './lib/profile-progress.ts';
 import { SafetyService } from './modules/safety/safety.service.ts';
 import { ScoringEngine } from './modules/matching/scoring.engine.ts';
@@ -474,8 +474,14 @@ export class BuddyApp {
     }
 
     const uploadedRoomPhotoMatch = this.matchRoute('/uploads/room-photos/:filename', path);
-    if (method === 'GET' && uploadedRoomPhotoMatch.matched) {
-      const fileData = await roomPhotoStorage.readPhoto(uploadedRoomPhotoMatch.params.filename);
+    const uploadedProfilePhotoMatch = this.matchRoute('/uploads/profile-photos/:filename', path);
+    if (method === 'GET' && (uploadedRoomPhotoMatch.matched || uploadedProfilePhotoMatch.matched)) {
+      const isProfileUpload = uploadedProfilePhotoMatch.matched;
+      const storage = isProfileUpload ? profilePhotoStorage : roomPhotoStorage;
+      const filename = isProfileUpload
+        ? uploadedProfilePhotoMatch.params.filename
+        : uploadedRoomPhotoMatch.params.filename;
+      const fileData = await storage.readPhoto(filename);
       if (fileData) {
         res.writeHead(200, {
           ...responseHeaders,
@@ -485,7 +491,7 @@ export class BuddyApp {
         res.end(fileData.buffer);
         return;
       }
-      throw new NotFoundError('Uploaded room photo not found');
+      throw new NotFoundError(isProfileUpload ? 'Uploaded profile photo not found' : 'Uploaded room photo not found');
     }
 
     // ==========================================
@@ -566,6 +572,12 @@ export class BuddyApp {
         req.body.isPrimary
       );
       return json(201, photo);
+    }
+
+    if (method === 'POST' && path === '/api/v1/profiles/me/photo/upload') {
+      this.authenticate(req);
+      const profile = await UsersService.uploadProfilePhoto(req.user!.userId, req.body || {});
+      return json(201, { photo: profile.photos[0], profile });
     }
 
     const photoDeleteMatch = this.matchRoute('/api/v1/profiles/me/photos/:photoId', path);
