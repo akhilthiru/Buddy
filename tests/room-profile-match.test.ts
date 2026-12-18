@@ -1505,4 +1505,154 @@ describe('Room-in-Profile, Local Photo Storage, and Match Room Toggle', () => {
     assert.equal(vm.runInContext('tempSelectedInterests.size', sandbox), 6);
     assert.equal(makeEl('interestsCounterText').textContent, '6 interests selected.');
   });
+
+  it('10. Profile photo upload taps avatar, stores local file path, deletes previous file on replace, removes Photo URL, and handles legacy URL fallback', async () => {
+    const { saveProfilePhoto, deleteProfilePhoto, profilePhotoStorage } = await import('../src/modules/storage/photo-storage.service.ts');
+    const storageSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/modules/storage/photo-storage.service.ts'), 'utf8');
+    assert.ok(storageSrc.includes('TODO: Move profile photo storage to cloud (next requirement)'), 'Must include cloud migration TODO comment');
+
+    const userSession = await createAuthedUser('+919876500999', 'Kavya Nair', 'MODALITY_2');
+
+    // 1. Upload first profile photo via POST /api/v1/profiles/me/photo/upload -> stores ONLY local path and serves file
+    const upload1Res = await fetch(`${baseUrl}/api/v1/profiles/me/photo/upload`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${userSession.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ dataUrl: SAMPLE_DATA_URL, filename: 'kavya-1.png', mimeType: 'image/png' }),
+    });
+    assert.equal(upload1Res.status, 201);
+    const up1Json = (await upload1Res.json()) as any;
+    const firstPath = up1Json.profile.avatarUrl as string;
+    assert.ok(firstPath.startsWith('/uploads/profile-photos/'), 'Must store local /uploads/profile-photos/ path');
+    assert.equal(up1Json.profile.photos[0].photoUrl, firstPath);
+
+    const file1Name = path.basename(firstPath);
+    const served1 = await fetch(`${baseUrl}${firstPath}`);
+    assert.equal(served1.status, 200);
+    assert.ok(await profilePhotoStorage.readPhoto(file1Name), 'First photo file must exist in local storage');
+
+    // 2. Replace with second photo -> saves new file and deletes previous file from disk
+    const upload2Res = await fetch(`${baseUrl}/api/v1/profiles/me/photo/upload`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${userSession.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ dataUrl: SAMPLE_DATA_URL, filename: 'kavya-2.png', mimeType: 'image/png' }),
+    });
+    assert.equal(upload2Res.status, 201);
+    const up2Json = (await upload2Res.json()) as any;
+    const secondPath = up2Json.profile.avatarUrl as string;
+    assert.ok(secondPath.startsWith('/uploads/profile-photos/') && secondPath !== firstPath);
+    assert.equal(await profilePhotoStorage.readPhoto(file1Name), null, 'Previous profile photo file must be deleted');
+    assert.ok(await profilePhotoStorage.readPhoto(path.basename(secondPath)), 'New profile photo file must exist');
+
+    // Clean up test file via deleteProfilePhoto helper
+    await deleteProfilePhoto(secondPath);
+    assert.equal(await profilePhotoStorage.readPhoto(path.basename(secondPath)), null);
+
+    // Also verify saveProfilePhoto helper directly
+    const directSaved = await saveProfilePhoto({
+      userId: userSession.userId,
+      buffer: Buffer.from(SAMPLE_PNG_BASE64, 'base64'),
+      mimeType: 'image/png',
+    });
+    assert.ok(directSaved.url.startsWith('/uploads/profile-photos/'));
+    await deleteProfilePhoto(directSaved.url);
+
+    // 3. UI & cleanup checks: Photo URL removed, avatar tap triggers picker, initials/legacy URL fallback, cancel & error recovery
+    const html = renderClientAppHtml();
+    assert.equal(html.includes('profBasicsPhotoUrl'), false, 'Profile Photo URL input must be removed');
+    assert.equal(html.includes('Profile Photo URL'), false, 'Profile Photo URL label must be removed');
+    assert.ok(html.includes('preparePhotoDataUrlForUpload') && html.includes('uploadPhotoToEndpoint'), 'Must reuse shared upload/compression helpers with room photo flow');
+
+    const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(scriptMatch);
+    let pickerClicked = 0;
+    const alerts: string[] = [];
+    const toasts: string[] = [];
+    const elements = new Map<string, any>();
+    const makeEl = (id: string) => {
+      if (!elements.has(id)) {
+        elements.set(id, {
+          id,
+          style: { setProperty: () => {} },
+          value: '',
+          textContent: '',
+          innerHTML: '',
+          classList: { toggle: () => {}, add: () => {}, remove: () => {}, contains: () => false },
+          setAttribute: () => {},
+          removeAttribute: () => {},
+          click: () => {
+            if (id === 'profilePhotoInput') pickerClicked++;
+          },
+        });
+      }
+      return elements.get(id);
+    };
+    const sandbox: Record<string, any> = {
+      URLSearchParams,
+      location: { search: '', pathname: '/profile', origin: baseUrl },
+      history: { pushState: () => {}, replaceState: () => {} },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      alert: (msg: string) => alerts.push(String(msg)),
+      FileReader: class {
+        result: string | null = null;
+        onload: (() => void) | null = null;
+        readAsDataURL(f: any) {
+          this.result = f.dataUrl;
+          this.onload?.();
+        }
+      },
+      fetch: (url: string, opts?: any) => globalThis.fetch(String(url).startsWith('/') ? `${baseUrl}${url}` : url, opts),
+      document: {
+        title: '',
+        body: makeEl('body'),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        getElementById: makeEl,
+        querySelectorAll: () => [],
+        querySelector: () => null,
+      },
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    };
+    sandbox.window = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(scriptMatch[1], sandbox);
+    sandbox.showToast = (m: string) => toasts.push(m);
+
+    // Tapping avatar opens photo picker directly
+    sandbox.openProfilePhotoPicker();
+    assert.equal(pickerClicked, 1, 'Tapping avatar must trigger file input click');
+
+    // Empty photo & legacy external URL fall back gracefully to initials or default SVG without crashing
+    const emptyFallback = sandbox.renderProfileAvatarMediaHtml('', 'Kavya Nair', 'myProfAvatar');
+    const urlFallback = sandbox.renderProfileAvatarMediaHtml('https://example.com/old-avatar.jpg', 'Kavya Nair', 'myProfAvatar');
+    const noNameFallback = sandbox.renderProfileAvatarMediaHtml('https://example.com/old-avatar.jpg', '', 'myProfAvatar');
+    assert.ok(emptyFallback.includes('>KN</span>'), 'Empty photo shows user initials');
+    assert.ok(urlFallback.includes('>KN</span>') && !urlFallback.includes('<img'), 'Legacy URL falls back to initials');
+    assert.ok(noNameFallback.includes('<svg'), 'Empty name + legacy URL falls back to default user icon');
+
+    // Cancel picker (no files) leaves current photo intact
+    vm.runInContext(
+      `currentToken = ${JSON.stringify(userSession.token)};
+       currentUser = { id: ${JSON.stringify(userSession.userId)}, name: 'Kavya Nair', avatar: '/uploads/profile-photos/existing.png', profile: { displayName: 'Kavya Nair', avatarUrl: '/uploads/profile-photos/existing.png', photos: [] } };
+       document.getElementById('profileAvatarMedia').innerHTML = renderProfileAvatarMediaHtml(currentUser.avatar, 'Kavya Nair', 'myProfAvatar');`,
+      sandbox
+    );
+    await vm.runInContext(`handleProfilePhotoSelected({ target: { files: [], value: '' } })`, sandbox);
+    assert.equal(vm.runInContext('currentUser.avatar', sandbox), '/uploads/profile-photos/existing.png');
+
+    // Failed upload reverts preview & shows room-flow error handling
+    await vm.runInContext(
+      `handleProfilePhotoSelected({ target: { files: [{ name: 'bad.txt', type: 'text/plain', dataUrl: 'data:text/plain;base64,SGVsbG8=' }], value: 'x' } })`,
+      sandbox
+    );
+    assert.ok(alerts.some((a) => a.includes('Photo upload error:')), 'Failed upload triggers shared Photo upload error alert');
+    assert.equal(vm.runInContext('currentUser.avatar', sandbox), '/uploads/profile-photos/existing.png', 'Keeps previous photo on error');
+    assert.ok(elements.get('profileAvatarMedia').innerHTML.includes('/uploads/profile-photos/existing.png'), 'Reverts avatar preview on error');
+  });
 });

@@ -420,6 +420,15 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
       },
       fetch: (url: string, opts?: any) => globalThis.fetch(String(url).startsWith('/') ? `${baseUrl}${url}` : url, opts),
       requestAnimationFrame: (cb: () => void) => cb(),
+      FileReader: class {
+        result: string | null = null;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        readAsDataURL(f: any) {
+          this.result = f.dataUrl;
+          this.onload?.();
+        }
+      },
       AbortController: globalThis.AbortController,
       setTimeout: globalThis.setTimeout,
       clearTimeout: globalThis.clearTimeout,
@@ -495,13 +504,16 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
     assert.equal(exported.getCardIndex(), 0, 'Card must NOT advance when blocked');
 
     // 2. Click CTA -> navigates to Profile edit, scrolls to first missing field (profBasicsPhotoUrl), highlights ONLY missing ones
+    // 2. Click CTA -> navigates to Profile edit, scrolls to first missing field (profileAvatarTrigger), highlights ONLY missing ones
     scrolledTargets.length = 0;
     vm.runInContext(`closeIncompleteRegModal(); goToMissingInterestFields();`, ctx);
 
     assert.equal(scrolledTargets[0], 'profBasicsPhotoUrl', 'Should scroll to first missing field (Profile Photo)');
+    assert.equal(scrolledTargets[0], 'profileAvatarTrigger', 'Should scroll to first missing field (Profile Photo)');
     assert.equal(elements.get('profBasicsName').classList.contains('is-field-error'), false, 'Filled Name must NOT be highlighted');
     assert.equal(elements.get('overviewRow_profGender').classList.contains('is-field-error'), false, 'Filled Gender must NOT be highlighted');
     assert.equal(elements.get('profBasicsPhotoUrl').classList.contains('is-field-error'), true, 'Missing Photo must be highlighted');
+    assert.equal(elements.get('profileAvatarTrigger').classList.contains('is-field-error'), true, 'Missing Photo must be highlighted');
     assert.equal(elements.get('overviewRow_profModality').classList.contains('is-field-error'), true, 'Missing Modality must be highlighted');
     assert.equal(elements.get('interestErr_photo').textContent, 'Required');
     assert.equal(elements.get('interestErr_modality').textContent, 'Required');
@@ -518,6 +530,14 @@ describe('Express Interest 4-Field Gating (Unit, API & Client Integration)', () 
     elements.get('profBasicsPhotoUrl').value = 'https://example.com/photos/sneha-real.jpg';
     await exported.ensureAutoSaveForSection('prof-sec-basics').saveNow({ force: true });
     assert.equal(elements.get('profBasicsPhotoUrl').classList.contains('is-field-error'), false, 'Photo highlight clears after save');
+    // 3. Upload Profile Photo & save Living Modality WITHOUT refresh -> highlights clear and LIKE succeeds on return to Discover!
+    const sampleDataUrl =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await vm.runInContext(
+      `handleProfilePhotoSelected({ target: { files: [{ name: 'sneha.png', type: 'image/png', dataUrl: ${JSON.stringify(sampleDataUrl)} }], value: 'x' } })`,
+      ctx
+    );
+    assert.equal(elements.get('profileAvatarTrigger').classList.contains('is-field-error'), false, 'Photo highlight clears after upload');
     assert.equal(elements.get('overviewRow_profModality').classList.contains('is-field-error'), true, 'Modality remains highlighted until saved');
 
     await exported.pickSingleSelectionOption('profModality', 'MODALITY_2');

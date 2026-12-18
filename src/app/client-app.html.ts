@@ -242,8 +242,21 @@ export function renderClientAppHtml(): string {
       transition: all 0.15s ease;
     }
     .persona-badge:hover { border-color: var(--primary); box-shadow: var(--shadow-sm); }
-    .persona-badge img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+    .persona-badge img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: block; }
     .persona-badge span { font-size: 13px; font-weight: 700; color: var(--text); }
+    .persona-badge .header-avatar-fallback {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
     .badge-incomplete {
       font-size: 10px;
       background: #FEF3C7;
@@ -3134,6 +3147,24 @@ export function renderClientAppHtml(): string {
       position: relative;
       flex-shrink: 0;
     }
+    .profile-avatar-btn {
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .profile-avatar-btn:focus-visible {
+      outline: 2px solid var(--brand-focus-ring);
+      outline-offset: 3px;
+    }
+    .profile-avatar-btn.is-field-error .profile-header-avatar {
+      outline: 2px solid var(--danger);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+    }
     .profile-header-avatar {
       width: 76px;
       height: 76px;
@@ -3143,6 +3174,17 @@ export function renderClientAppHtml(): string {
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
       outline: 2px solid var(--primary-100);
       display: block;
+    }
+    .profile-avatar-fallback {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      user-select: none;
     }
     .profile-avatar-badge-btn {
       position: absolute;
@@ -4418,7 +4460,7 @@ export function renderClientAppHtml(): string {
 
         <!-- Web Header: Avatar Only as Centralised Profile Entry Point -->
         <div class="persona-badge" id="headerProfileBadge" onclick="navigateTab('profile')" title="My Profile & Account" style="display: none;">
-          <img id="headerUserAvatar" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" alt="Avatar">
+          <span id="headerAvatarSlot"><img id="headerUserAvatar" src="" alt="Avatar" style="display: none;"></span>
           <span id="headerUserName">Profile</span>
           <span id="headerIncompletePill" class="badge-incomplete" style="display: none;">Incomplete</span>
         </div>
@@ -5470,7 +5512,7 @@ export function renderClientAppHtml(): string {
         key: 'photo',
         label: 'Profile Photo',
         sectionId: 'prof-sec-basics',
-        targetId: 'profBasicsPhotoUrl',
+        targetId: 'profileAvatarTrigger',
         errorId: 'interestErr_photo'
       },
       modality: {
@@ -5911,6 +5953,53 @@ export function renderClientAppHtml(): string {
       }
     }
 
+    function isLocalProfilePhotoPath(url) {
+      if (typeof url !== 'string') return false;
+      const trimmed = url.trim();
+      return trimmed.startsWith('/uploads/') || trimmed.startsWith('data:image/');
+    }
+
+    function getAvatarInitials(name) {
+      if (typeof name !== 'string') return '';
+      const parts = name.trim().split(/\\s+/).filter(Boolean);
+      if (parts.length === 0) return '';
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function getDefaultAvatarSvgHtml(sizePx) {
+      const sz = sizePx || 28;
+      return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>' +
+        '<circle cx="12" cy="7" r="4"/>' +
+      '</svg>';
+    }
+
+    function renderAvatarFallbackHtml(name, cls, elId, iconSize) {
+      const initials = getAvatarInitials(name);
+      const inner = initials ? escapeHtml(initials) : getDefaultAvatarSvgHtml(iconSize || 28);
+      return '<span id="' + elId + '" class="' + cls + '" role="img" aria-label="' + escapeHtml(name || 'Profile avatar') + '">' +
+        inner +
+      '</span>';
+    }
+
+    function renderProfileAvatarMediaHtml(url, name, elId) {
+      if (isLocalProfilePhotoPath(url)) {
+        return '<img id="' + elId + '" class="profile-header-avatar" src="' + escapeHtml(url) + '" alt="' + escapeHtml(name || 'Profile photo') + '" onerror="handleProfileAvatarImgError(this, &apos;' + escapeHtml(name || '') + '&apos;)">';
+      }
+      return renderAvatarFallbackHtml(name, 'profile-header-avatar profile-avatar-fallback', elId, 28);
+    }
+
+    function handleProfileAvatarImgError(imgEl, name) {
+      if (!imgEl || !imgEl.parentElement) return;
+      imgEl.parentElement.innerHTML = renderAvatarFallbackHtml(
+        name || '',
+        'profile-header-avatar profile-avatar-fallback',
+        imgEl.id || 'myProfAvatar',
+        28
+      );
+    }
+
     function updateHeaderUser(u) {
       const badge = document.getElementById('headerProfileBadge');
       const incompletePill = document.getElementById('headerIncompletePill');
@@ -5929,10 +6018,24 @@ export function renderClientAppHtml(): string {
         if (badge) badge.style.display = 'none';
       } else {
         if (badge) badge.style.display = 'inline-flex';
-        const avatarEl = document.getElementById('headerUserAvatar');
-        if (avatarEl) avatarEl.src = u.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80';
+        const avatarSlot = document.getElementById('headerAvatarSlot');
+        const avatarUrl = u.avatar || '';
+        const uName = u.name || (u.profile && u.profile.displayName) || '';
+        if (avatarSlot) {
+          if (isLocalProfilePhotoPath(avatarUrl)) {
+            avatarSlot.innerHTML = '<img id="headerUserAvatar" src="' + escapeHtml(avatarUrl) + '" alt="' + escapeHtml(uName || 'Avatar') + '">';
+          } else {
+            avatarSlot.innerHTML = renderAvatarFallbackHtml(uName, 'header-avatar-fallback', 'headerUserAvatar', 14);
+          }
+        } else {
+          const avatarEl = document.getElementById('headerUserAvatar');
+          if (avatarEl) {
+            if (isLocalProfilePhotoPath(avatarUrl)) avatarEl.src = avatarUrl;
+            else avatarEl.removeAttribute('src');
+          }
+        }
         const nameEl = document.getElementById('headerUserName');
-        if (nameEl) nameEl.textContent = (u.name ? u.name.split(' ')[0] : 'Profile');
+        if (nameEl) nameEl.textContent = (uName ? uName.split(' ')[0] : 'Profile');
         if (incompletePill) {
           incompletePill.style.display = (!u.isOnboardingCompleted) ? 'inline-block' : 'none';
         }
@@ -8832,8 +8935,7 @@ export function renderClientAppHtml(): string {
             getPayload: () => ({
               displayName: (document.getElementById('profBasicsName')?.value || '').trim(),
               gender: document.getElementById('profBasicsGender')?.value || '',
-              birthDate: document.getElementById('profBasicsBirthDate')?.value || '',
-              photoUrl: (document.getElementById('profBasicsPhotoUrl')?.value || '').trim()
+              birthDate: document.getElementById('profBasicsBirthDate')?.value || ''
             }),
             validate: (raw) => {
               const valid = {};
@@ -8853,7 +8955,6 @@ export function renderClientAppHtml(): string {
               } else {
                 errors.push('Please select your date of birth.');
               }
-              if (raw.photoUrl !== undefined) valid.photoUrl = raw.photoUrl;
               return { validPayload: valid, errorMessage: errors.join(' ') };
             },
             saveFn: async (valid, ctx) => {
@@ -8864,59 +8965,19 @@ export function renderClientAppHtml(): string {
               if (!currentUser.profile || Object.keys(profileUpdates).length > 0) {
                 await executeProfilePut(profileUpdates, ctx);
               }
-              if (valid.photoUrl !== undefined && currentUser && valid.photoUrl !== (currentUser.avatar || '')) {
-                if (valid.photoUrl) {
-                  const photoRes = await fetch('/api/v1/profiles/me/photos', {
-                    method: 'POST',
-                    headers: { 'Authorization': 'Bearer ' + currentToken, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ photoUrl: valid.photoUrl, orderIndex: 0, isPrimary: true }),
-                    signal: ctx && ctx.signal,
-                    keepalive: Boolean(ctx && ctx.keepalive)
-                  });
-                  if (!photoRes.ok) {
-                    const err = await photoRes.json().catch(() => ({}));
-                    throw new Error(err.detail || err.title || 'Failed to save photo');
-                  }
-                  const savedPhoto = await photoRes.json().catch(() => null);
-                  currentUser.avatar = valid.photoUrl;
-                  if (currentUser.profile) {
-                    currentUser.profile.avatarUrl = valid.photoUrl;
-                    currentUser.profile.photos = [savedPhoto && savedPhoto.id ? savedPhoto : { id: 'primary', photoUrl: valid.photoUrl, orderIndex: 0, isPrimary: true }];
-                  }
-                  updateHeaderUser(currentUser);
-                } else if (currentUser.profile && Array.isArray(currentUser.profile.photos) && currentUser.profile.photos.length > 0) {
-                  for (const ph of currentUser.profile.photos) {
-                    await fetch('/api/v1/profiles/me/photos/' + encodeURIComponent(ph.id), {
-                      method: 'DELETE',
-                      headers: { 'Authorization': 'Bearer ' + currentToken },
-                      signal: ctx && ctx.signal,
-                      keepalive: Boolean(ctx && ctx.keepalive)
-                    });
-                  }
-                  currentUser.avatar = '';
-                  currentUser.profile.avatarUrl = undefined;
-                  currentUser.profile.photos = [];
-                  updateHeaderUser(currentUser);
-                } else {
-                  currentUser.avatar = '';
-                  if (currentUser.profile) {
-                    currentUser.profile.avatarUrl = undefined;
-                    currentUser.profile.photos = [];
-                  }
-                  updateHeaderUser(currentUser);
-                }
-              }
             },
             onSuccess: (valid) => {
               const nameEl = document.getElementById('myProfName');
+              const displayName = (valid.displayName || (currentUser && currentUser.name) || '').trim();
               if (nameEl && valid.displayName && currentUser && currentUser.profile) {
                 const age = currentUser.profile.birthDate ? Math.max(18, Math.floor((Date.now() - new Date(currentUser.profile.birthDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000))) : '';
                 nameEl.textContent = valid.displayName + (age ? ', ' + age : '');
               }
-              const avatarEl = document.getElementById('myProfAvatar');
-              if (avatarEl && currentUser) {
-                avatarEl.src = currentUser.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80';
+              const mediaWrap = document.getElementById('profileAvatarMedia');
+              if (mediaWrap && currentUser && !isLocalProfilePhotoPath(currentUser.avatar)) {
+                mediaWrap.innerHTML = renderProfileAvatarMediaHtml(currentUser.avatar, displayName, 'myProfAvatar');
               }
+              updateHeaderUser(currentUser);
               syncProfileProgressUiInPlace();
               refreshInterestMissingHighlightsInPlace();
             }
@@ -9419,11 +9480,14 @@ export function renderClientAppHtml(): string {
         const verifyMark = isVerified ? '<span class="verify-icon" title="Verified Member" style="vertical-align: middle;">✔</span>' : '';
 
         topHtml = 
-          '<div class="profile-header-card">' +
-            '<div class="profile-avatar-wrap">' +
-              '<img id="myProfAvatar" class="profile-header-avatar" src="' + (currentUser.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80') + '" alt="' + displayName + '">' +
-              '<button class="profile-avatar-badge-btn" onclick="jumpToSection(&apos;prof-sec-basics&apos;); document.getElementById(&apos;profBasicsPhotoUrl&apos;)?.focus();" title="Change Photo">📷</button>' +
-            '</div>' +
+          '<div class="profile-header-card" id="profileHeaderCard">' +
+            '<button type="button" id="profileAvatarTrigger" class="profile-avatar-wrap profile-avatar-btn" onclick="openProfilePhotoPicker()" aria-label="Change profile photo" title="Tap to change profile photo">' +
+              '<span id="profileAvatarMedia">' + renderProfileAvatarMediaHtml(currentUser.avatar, displayName, 'myProfAvatar') + '</span>' +
+              '<span class="profile-avatar-badge-btn" aria-hidden="true">' +
+                '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>' +
+              '</span>' +
+            '</button>' +
+            '<input type="file" id="profilePhotoInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;" onchange="handleProfilePhotoSelected(event)">' +
             '<div class="profile-header-details">' +
               '<div class="profile-name-row">' +
                 '<h2 id="myProfName" class="profile-name-title">' + nameAndAge + '</h2>' +
@@ -9432,6 +9496,7 @@ export function renderClientAppHtml(): string {
               '<div class="profile-location-text">' +
                 '📍 ' + locationText +
               '</div>' +
+              '<div id="interestErr_photo" class="interest-field-error" style="display: none;"></div>' +
             '</div>' +
           '</div>';
       }
@@ -9494,17 +9559,9 @@ export function renderClientAppHtml(): string {
             renderOverviewRowHtml('profGender', 'Gender', getGenderDisplayLabel(prof.gender || ''), 'Basic') +
             '<div id="interestErr_gender" class="interest-field-error" style="display: none;"></div>' +
           '</div>' +
-          '<div class="form-group" style="margin-bottom: 12px;">' +
+          '<div class="form-group" style="margin-bottom: 4px;">' +
             '<label for="profBasicsBirthDate" style="font-size: 12.5px; font-weight: 700; color: var(--text); display: block; margin-bottom: 4px;">Date of Birth (18+)</label>' +
             '<input type="date" id="profBasicsBirthDate" value="' + birthDateStr + '" onchange="triggerAutoSave(&apos;prof-sec-basics&apos;, &apos;immediate&apos;)" style="width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 13px; background: white;">' +
-          '</div>' +
-          '<div class="form-group" style="margin-bottom: 4px;">' +
-            '<label for="profBasicsPhotoUrl" style="font-size: 12.5px; font-weight: 700; color: var(--text);">Profile Photo URL</label>' +
-            '<div style="display: flex; gap: 10px; align-items: center;">' +
-              '<input type="text" id="profBasicsPhotoUrl" value="' + escapeHtml(currentUser.avatar || '') + '" placeholder="https://..." oninput="document.getElementById(&apos;profBasicsPreview&apos;).src = this.value || &apos;https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80&apos;; triggerAutoSave(&apos;prof-sec-basics&apos;, &apos;debounced&apos;);" onblur="triggerAutoSave(&apos;prof-sec-basics&apos;, &apos;flush&apos;)" style="flex: 1; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 13px; background: white;">' +
-              '<img id="profBasicsPreview" src="' + escapeHtml(currentUser.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80') + '" alt="Preview" style="width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); flex-shrink: 0;">' +
-            '</div>' +
-            '<div id="interestErr_photo" class="interest-field-error" style="display: none;"></div>' +
           '</div>' +
           renderInlineErrorDiv('prof-sec-basics') +
         '</div>' +
@@ -10035,37 +10092,172 @@ export function renderClientAppHtml(): string {
       });
     }
 
+    async function preparePhotoDataUrlForUpload(file, opts) {
+      const o = opts || {};
+      const maxDim = o.maxDimension || 1200;
+      const quality = o.quality || 0.85;
+      const rawDataUrl = await readFileAsDataUrl(file);
+      const mimeType = (file && file.type) ? String(file.type).toLowerCase() : 'image/jpeg';
+
+      if (
+        mimeType === 'image/gif' ||
+        typeof Image === 'undefined' ||
+        typeof document === 'undefined' ||
+        typeof document.createElement !== 'function'
+      ) {
+        return { dataUrl: rawDataUrl, mimeType };
+      }
+
+      try {
+        const compressed = await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const w = img.naturalWidth || img.width || 0;
+              const h = img.naturalHeight || img.height || 0;
+              if (!w || !h) return resolve(null);
+              const scale = Math.min(1, maxDim / Math.max(w, h));
+              if (scale >= 1 && rawDataUrl.length < 350000) return resolve(null);
+              const canvas = document.createElement('canvas');
+              if (!canvas || typeof canvas.getContext !== 'function') return resolve(null);
+              canvas.width = Math.max(1, Math.round(w * scale));
+              canvas.height = Math.max(1, Math.round(h * scale));
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return resolve(null);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              const outMime = mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
+              const outUrl = canvas.toDataURL(outMime, quality);
+              resolve(outUrl && outUrl.startsWith('data:image/') ? { dataUrl: outUrl, mimeType: outMime } : null);
+            } catch (err) {
+              resolve(null);
+            }
+          };
+          img.onerror = () => resolve(null);
+          img.src = rawDataUrl;
+        });
+        if (compressed) return compressed;
+      } catch (err) {}
+
+      return { dataUrl: rawDataUrl, mimeType };
+    }
+
+    async function uploadPhotoToEndpoint(endpoint, file, prepared) {
+      const payload = prepared || await preparePhotoDataUrlForUpload(file);
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + currentToken,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          dataUrl: payload.dataUrl,
+          filename: file && file.name ? file.name : 'photo.jpg',
+          mimeType: payload.mimeType
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert('Photo upload error: ' + (data.detail || data.title || 'Invalid image'));
+        return { ok: false, data };
+      }
+      return { ok: true, data };
+    }
+
+    function openProfilePhotoPicker() {
+      const input = document.getElementById('profilePhotoInput');
+      if (input && typeof input.click === 'function') {
+        input.click();
+      }
+    }
+
+    async function handleProfilePhotoSelected(event) {
+      const input = event && event.target;
+      const files = input && input.files ? Array.from(input.files) : [];
+      if (files.length === 0) return;
+
+      const file = files[0];
+      const displayName = (currentUser && (currentUser.name || (currentUser.profile && currentUser.profile.displayName))) || '';
+      const prevAvatar = currentUser ? (currentUser.avatar || '') : '';
+      const prevProfileAvatarUrl = (currentUser && currentUser.profile) ? currentUser.profile.avatarUrl : undefined;
+      const prevProfilePhotos = (currentUser && currentUser.profile && Array.isArray(currentUser.profile.photos))
+        ? currentUser.profile.photos.slice()
+        : [];
+      const mediaWrap = document.getElementById('profileAvatarMedia');
+
+      try {
+        const prepared = await preparePhotoDataUrlForUpload(file, { maxDimension: 640, quality: 0.85 });
+        if (mediaWrap && prepared && prepared.dataUrl) {
+          mediaWrap.innerHTML = renderProfileAvatarMediaHtml(prepared.dataUrl, displayName, 'myProfAvatar');
+        }
+        const result = await uploadPhotoToEndpoint('/api/v1/profiles/me/photo/upload', file, prepared);
+        if (!result.ok || !result.data || !result.data.profile) {
+          if (mediaWrap) {
+            mediaWrap.innerHTML = renderProfileAvatarMediaHtml(prevAvatar, displayName, 'myProfAvatar');
+          }
+          return;
+        }
+        const savedProfile = result.data.profile;
+        const savedPath = savedProfile.avatarUrl || (savedProfile.photos && savedProfile.photos[0] && savedProfile.photos[0].photoUrl) || '';
+        if (currentUser) {
+          currentUser.avatar = savedPath;
+          currentUser.profile = savedProfile;
+          try {
+            localStorage.setItem('buddy_user', JSON.stringify({
+              id: currentUser.id,
+              phone: currentUser.phone,
+              name: currentUser.name,
+              avatar: currentUser.avatar,
+              isOnboardingCompleted: currentUser.isOnboardingCompleted,
+              registrationWizardDismissed: currentUser.registrationWizardDismissed
+            }));
+          } catch (e) {}
+        }
+        if (mediaWrap) {
+          mediaWrap.innerHTML = renderProfileAvatarMediaHtml(savedPath, displayName, 'myProfAvatar');
+        }
+        updateHeaderUser(currentUser);
+        syncProfileProgressUiInPlace();
+        refreshInterestMissingHighlightsInPlace();
+        showToast('Profile photo updated ✔');
+        await loadMatches();
+        await loadFeed();
+      } catch (e) {
+        if (currentUser) {
+          currentUser.avatar = prevAvatar;
+          if (currentUser.profile) {
+            currentUser.profile.avatarUrl = prevProfileAvatarUrl;
+            currentUser.profile.photos = prevProfilePhotos;
+          }
+        }
+        if (mediaWrap) {
+          mediaWrap.innerHTML = renderProfileAvatarMediaHtml(prevAvatar, displayName, 'myProfAvatar');
+        }
+        showToast('Error uploading photo: ' + e.message);
+      } finally {
+        if (input) input.value = '';
+      }
+    }
+
     async function handleRoomPhotosSelected(event) {
       const input = event && event.target;
       const files = input && input.files ? Array.from(input.files) : [];
       if (files.length === 0) return;
 
       try {
+        let uploadedAny = false;
         for (const file of files) {
-          const dataUrl = await readFileAsDataUrl(file);
-          const res = await fetch('/api/v1/profiles/me/room/photos/upload', {
-            method: 'POST',
-            headers: {
-              'Authorization': 'Bearer ' + currentToken,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              dataUrl,
-              filename: file.name,
-              mimeType: file.type
-            })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            alert('Photo upload error: ' + (data.detail || data.title || 'Invalid image'));
-            break;
-          }
-          if (data.room) currentRoom = data.room;
+          const prepared = await preparePhotoDataUrlForUpload(file, { maxDimension: 1200, quality: 0.85 });
+          const result = await uploadPhotoToEndpoint('/api/v1/profiles/me/room/photos/upload', file, prepared);
+          if (!result.ok) break;
+          if (result.data && result.data.room) currentRoom = result.data.room;
+          uploadedAny = true;
         }
-        showToast('Room photo' + (files.length > 1 ? 's' : '') + ' uploaded ✔');
-        renderRoomView();
-        await loadMatches();
-        await loadFeed();
+        if (uploadedAny) {
+          showToast('Room photo' + (files.length > 1 ? 's' : '') + ' uploaded ✔');
+          renderRoomView();
+          await loadMatches();
+          await loadFeed();
+        }
       } catch (e) {
         showToast('Error uploading photo: ' + e.message);
       } finally {

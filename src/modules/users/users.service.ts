@@ -2,6 +2,11 @@ import crypto from 'node:crypto';
 import { db } from '../../database/in-memory-db.ts';
 import { NotFoundError, BadRequestError } from '../../common/errors/problem-details.ts';
 import { LocationService } from '../locations/location.service.ts';
+import {
+  LocalPhotoStorageService,
+  saveProfilePhoto,
+  deleteProfilePhoto,
+} from '../storage/photo-storage.service.ts';
 import type {
   UpdateProfileRequest,
   UserProfileResponse,
@@ -230,6 +235,74 @@ export class UsersService {
     return photo;
   }
 
+  static async uploadProfilePhoto(
+    userId: string,
+    payload: { dataUrl?: string; base64Data?: string; mimeType?: string; filename?: string }
+  ): Promise<UserProfileResponse> {
+    const user = db.users.get(userId);
+    if (!user) {
+      throw new NotFoundError('User not found');
+    }
+
+    const { buffer, mimeType } = LocalPhotoStorageService.parsePhotoPayload(payload);
+    const stored = await saveProfilePhoto({
+      userId,
+      buffer,
+      mimeType,
+      originalName: payload.filename,
+    });
+
+    let profile = db.userProfiles.get(userId);
+    const now = new Date();
+    if (!profile) {
+      profile = {
+        id: crypto.randomUUID(),
+        userId,
+        displayName: '',
+        gender: '' as any,
+        birthDate: new Date('1998-05-15'),
+        occupation: '',
+        modality: '' as any,
+        preferredGender: 'ANY',
+        minBudget: 3000,
+        maxBudget: 9500,
+        moveInFlexibility: 'WITHIN_1_MONTH',
+        verificationBadge: 'UNVERIFIED',
+        isOnboardingCompleted: false,
+        registrationWizardDismissed: false,
+        preferredSuburbs: [],
+        interests: [],
+        photos: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.userProfiles.set(userId, profile);
+    }
+
+    const previousPaths = Array.from(
+      new Set(
+        [profile.avatarUrl, ...profile.photos.map((p) => p.photoUrl)].filter(
+          (u): u is string => typeof u === 'string' && u.length > 0 && u !== stored.url
+        )
+      )
+    );
+
+    profile.avatarUrl = stored.url;
+    profile.photos = [
+      {
+        id: stored.id,
+        photoUrl: stored.url,
+        orderIndex: 0,
+        isPrimary: true,
+      },
+    ];
+    profile.updatedAt = now;
+
+    await Promise.all(previousPaths.map((oldPath) => deleteProfilePhoto(oldPath)));
+
+    return this.getProfile(userId);
+  }
+
   static deletePhoto(userId: string, photoId: string): void {
     const profile = db.userProfiles.get(userId);
     if (!profile) {
@@ -241,7 +314,10 @@ export class UsersService {
       throw new NotFoundError('Photo not found');
     }
 
-    profile.photos.splice(index, 1);
+    const [removed] = profile.photos.splice(index, 1);
+    if (removed?.photoUrl) {
+      void deleteProfilePhoto(removed.photoUrl);
+    }
     if (profile.photos.length > 0) {
       profile.photos[0].isPrimary = true;
       profile.avatarUrl = profile.photos[0].photoUrl;

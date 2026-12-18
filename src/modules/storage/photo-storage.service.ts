@@ -78,6 +78,23 @@ export class LocalPhotoStorageService implements PhotoStorageService {
     return { buffer, mimeType };
   }
 
+  public static parsePhotoPayload(payload: {
+    dataUrl?: string;
+    base64Data?: string;
+    mimeType?: string;
+  }): { buffer: Buffer; mimeType: string } {
+    if (payload.dataUrl) {
+      return LocalPhotoStorageService.parseDataUrl(payload.dataUrl);
+    }
+    if (payload.base64Data && payload.mimeType) {
+      return {
+        buffer: Buffer.from(payload.base64Data, 'base64'),
+        mimeType: payload.mimeType,
+      };
+    }
+    throw new BadRequestError('Photo upload requires dataUrl or base64Data with mimeType');
+  }
+
   async savePhoto(input: SavePhotoInput): Promise<StoredPhoto> {
     const mimeType = (input.mimeType || '').trim().toLowerCase();
     const ext = MIME_TO_EXT[mimeType];
@@ -152,4 +169,18 @@ export class LocalPhotoStorageService implements PhotoStorageService {
 }
 
 export const roomPhotoStorage: PhotoStorageService = new LocalPhotoStorageService();
+
+// TODO: Move profile photo storage to cloud (next requirement). Local file paths won't sync across devices.
+export const profilePhotoStorage: PhotoStorageService = new LocalPhotoStorageService(
+  nodePath.resolve(process.cwd(), 'uploads', 'profile-photos'),
+  '/uploads/profile-photos'
+);
+
+export async function saveProfilePhoto(input: SavePhotoInput): Promise<StoredPhoto> {
+  return profilePhotoStorage.savePhoto(input);
+}
+
+export async function deleteProfilePhoto(urlOrFilename: string): Promise<void> {
+  return profilePhotoStorage.deletePhoto(urlOrFilename);
+}
 

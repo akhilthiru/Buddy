@@ -528,19 +528,7 @@ export class ListingsService {
     userId: string,
     payload: { dataUrl?: string; base64Data?: string; mimeType?: string; filename?: string }
   ): Promise<{ photo: RoomPhotoItem; room: RoomListingResponse }> {
-    let buffer: Buffer;
-    let mimeType: string;
-
-    if (payload.dataUrl) {
-      const parsed = LocalPhotoStorageService.parseDataUrl(payload.dataUrl);
-      buffer = parsed.buffer;
-      mimeType = parsed.mimeType;
-    } else if (payload.base64Data && payload.mimeType) {
-      buffer = Buffer.from(payload.base64Data, 'base64');
-      mimeType = payload.mimeType;
-    } else {
-      throw new BadRequestError('Photo upload requires dataUrl or base64Data with mimeType');
-    }
+    const { buffer, mimeType } = LocalPhotoStorageService.parsePhotoPayload(payload);
 
     let listing = db.roomListings.get(userId);
     if (!listing) {
