@@ -35,19 +35,27 @@ class PostgresStore {
 
     const migrated = await DatabaseMigrator.runUp();
     if (!migrated) {
+      if (env.NODE_ENV === 'production') {
+        throw new Error('Fatal: PostgreSQL connection failed in production environment.');
+      }
       this.enabled = false;
       seedDevelopmentData();
       return false;
     }
 
     const { Pool } = await import('pg');
-    this.pool = new Pool({ connectionString: env.DATABASE_URL });
+    this.pool = new Pool({
+      connectionString: env.DATABASE_URL,
+      max: 5,
+      idleTimeoutMillis: 20000,
+      connectionTimeoutMillis: 10000,
+    });
     await this.pool.query('SELECT 1');
     this.enabled = true;
 
     await this.hydrate(db);
 
-    if (db.users.size === 0) {
+    if (db.users.size === 0 && (env.NODE_ENV !== 'production' || env.SEED_DEMO_DATA)) {
       seedDevelopmentData();
       await this.syncAll(db);
     }

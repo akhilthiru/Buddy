@@ -5599,7 +5599,9 @@ export function renderClientAppHtml(): string {
             alertBox.style.display = 'block';
             alertBox.style.background = '#ECFDF5';
             alertBox.style.color = '#065F46';
-            alertBox.textContent = '✔ OTP code sent! Use dev code 123456 to verify.';
+            alertBox.textContent = data.previewOtp
+              ? ('✔ OTP code sent! Use preview code ' + data.previewOtp + ' to verify.')
+              : '✔ OTP code sent to your mobile number.';
           }
         } catch (e) {
           if (alertBox) {

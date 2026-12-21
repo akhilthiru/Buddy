@@ -181,6 +181,50 @@ export class BuddyApp {
     return { matched: true, params };
   }
 
+  private getMaxBodyBytes(pathname: string): number {
+    if (
+      pathname === '/api/v1/profiles/me/photo/upload' ||
+      pathname === '/api/v1/profiles/me/room/photos/upload'
+    ) {
+      return 8 * 1024 * 1024; // 8 MB ceiling for base64 image payloads
+    }
+    return 256 * 1024; // 256 KB ceiling for regular JSON API payloads
+  }
+
+  private resolveCorsOrigin(req: http.IncomingMessage): string {
+    const configured = (process.env.CORS_ORIGIN || env.CORS_ORIGIN)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const requestOrigin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+    if (requestOrigin && configured.includes(requestOrigin)) {
+      return requestOrigin;
+    }
+    return configured[0] || 'http://localhost:3000';
+  }
+
+  private getClientIp(req: HttpRequest): string {
+    const cfIp = req.headers['cf-connecting-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim()) {
+      return cfIp.trim();
+    }
+    const xff = req.headers['x-forwarded-for'];
+    if (typeof xff === 'string' && xff.trim()) {
+      return xff.split(',')[0].trim();
+    }
+    return 'local';
+  }
+
+  private buildRefreshCookieHeaders(rawRefreshToken: string): string[] {
+    const isProd = (process.env.NODE_ENV || env.NODE_ENV) === 'production';
+    const hostCookie = `__Host-refresh_token=${rawRefreshToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${env.JWT_REFRESH_EXPIRY_SECONDS}`;
+    if (isProd) {
+      return [hostCookie];
+    }
+    const devCookie = `refresh_token=${rawRefreshToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${env.JWT_REFRESH_EXPIRY_SECONDS}`;
+    return [devCookie, hostCookie];
+  }
+
   public async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = urlObj.pathname;
@@ -191,12 +235,51 @@ export class BuddyApp {
 
     const cookies = parseCookies(req.headers['cookie']);
 
-    // Parse Body
+    const responseHeaders: Record<string, string | string[]> = {
+      'Access-Control-Allow-Origin': this.resolveCorsOrigin(req),
+      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      Vary: 'Origin',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    };
+
+    const sendProblemDetails = (err: AppError) => {
+      const payload = err.toProblemDetails(pathname);
+      res.writeHead(err.status, {
+        ...responseHeaders,
+        'Content-Type': 'application/problem+json',
+      });
+      res.end(JSON.stringify(payload));
+    };
+
+    // Parse Body with strict size cap
     let body: any = {};
     if (['POST', 'PUT', 'PATCH'].includes(req.method || '')) {
+      const maxBytes = this.getMaxBodyBytes(pathname);
       const chunks: Buffer[] = [];
-      for await (const chunk of req) {
-        chunks.push(chunk);
+      let totalBytes = 0;
+      try {
+        for await (const chunk of req) {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          totalBytes += buf.length;
+          if (totalBytes > maxBytes) {
+            sendProblemDetails(
+              new AppError(
+                413,
+                'Payload Too Large',
+                `Request payload exceeds the ${Math.round(maxBytes / 1024)} KB limit`
+              )
+            );
+            req.destroy();
+            return;
+          }
+          chunks.push(buf);
+        }
+      } catch {
+        return;
       }
       const rawBody = Buffer.concat(chunks).toString('utf8');
       if (rawBody.trim().length > 0) {
@@ -219,27 +302,11 @@ export class BuddyApp {
       body,
     };
 
-    const responseHeaders: Record<string, string | string[]> = {
-      'Access-Control-Allow-Origin': env.CORS_ORIGIN,
-      'Access-Control-Allow-Credentials': 'true',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    };
-
     if (httpReq.method === 'OPTIONS') {
       res.writeHead(204, responseHeaders);
       res.end();
       return;
     }
-
-    const sendProblemDetails = (err: AppError) => {
-      const payload = err.toProblemDetails(pathname);
-      res.writeHead(err.status, {
-        ...responseHeaders,
-        'Content-Type': 'application/problem+json',
-      });
-      res.end(JSON.stringify(payload));
-    };
 
     try {
       await this.dispatch(httpReq, res, responseHeaders);
@@ -354,6 +421,12 @@ export class BuddyApp {
     }
 
     if (method === 'GET' && path === '/test-console') {
+      const testConsoleDisabled =
+        process.env.DISABLE_TEST_CONSOLE === 'true' ||
+        (process.env.NODE_ENV === 'production' && process.env.DISABLE_TEST_CONSOLE !== 'false');
+      if (testConsoleDisabled) {
+        throw new NotFoundError('Endpoint GET /test-console not found on Buddy API');
+      }
       const html = renderTestConsoleHtml();
       res.writeHead(200, {
         ...responseHeaders,
@@ -509,30 +582,24 @@ export class BuddyApp {
         req.body.otp
       );
 
-      const cookieHeader = [
-        `refresh_token=${rawRefreshToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${env.JWT_REFRESH_EXPIRY_SECONDS}`,
-        `__Host-refresh_token=${rawRefreshToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${env.JWT_REFRESH_EXPIRY_SECONDS}`,
-      ];
+      const cookieHeader = this.buildRefreshCookieHeaders(rawRefreshToken);
 
       return json(200, session, { 'Set-Cookie': cookieHeader });
     }
 
     if (method === 'POST' && path === '/api/v1/auth/refresh') {
       const rawRefreshToken =
-        req.cookies['refresh_token'] || req.cookies['__Host-refresh_token'] || req.body.refreshToken;
+        req.cookies['__Host-refresh_token'] || req.cookies['refresh_token'] || req.body.refreshToken;
       const { response, newRawRefreshToken } = await AuthService.refreshSession(rawRefreshToken);
 
-      const cookieHeader = [
-        `refresh_token=${newRawRefreshToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${env.JWT_REFRESH_EXPIRY_SECONDS}`,
-        `__Host-refresh_token=${newRawRefreshToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${env.JWT_REFRESH_EXPIRY_SECONDS}`,
-      ];
+      const cookieHeader = this.buildRefreshCookieHeaders(newRawRefreshToken);
 
       return json(200, response, { 'Set-Cookie': cookieHeader });
     }
 
     if (method === 'POST' && path === '/api/v1/auth/logout') {
       this.authenticate(req);
-      const rawRefreshToken = req.cookies['refresh_token'];
+      const rawRefreshToken = req.cookies['__Host-refresh_token'] || req.cookies['refresh_token'];
       await AuthService.logout(req.user!.userId, rawRefreshToken);
       return noContent();
     }
@@ -679,7 +746,7 @@ export class BuddyApp {
       const q = req.query.q || '';
       const nearLatRaw = req.query.nearLat !== undefined ? Number(req.query.nearLat) : undefined;
       const nearLngRaw = req.query.nearLng !== undefined ? Number(req.query.nearLng) : undefined;
-      const rateKey = req.user?.userId || String(req.headers['x-forwarded-for'] || 'local');
+      const rateKey = req.user?.userId || this.getClientIp(req);
       const result = await LocationService.searchAutocomplete(q, {
         rateKey,
         ...(nearLatRaw !== undefined && Number.isFinite(nearLatRaw) ? { nearLat: nearLatRaw } : {}),
