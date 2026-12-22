@@ -9,7 +9,7 @@ import { wsGateway, type WsClient } from './websocket.gateway.ts';
 import { MessagingService } from './messaging.service.ts';
 import { SafetyService } from '../safety/safety.service.ts';
 
-function notifyPartnersPresence(userId: string, online: boolean): void {
+function notifyPartnersPresence(userId: string, online: boolean, lastSeenAt?: Date): void {
   const userConvs = db.conversations.filter(
     (c) => c.status === 'ACTIVE' && (c.user1Id === userId || c.user2Id === userId)
   );
@@ -20,6 +20,7 @@ function notifyPartnersPresence(userId: string, online: boolean): void {
       conversationId: conv.id,
       userId,
       online,
+      ...(lastSeenAt ? { lastSeenAt: lastSeenAt.toISOString() } : {}),
     });
   }
 }
@@ -91,6 +92,11 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
 
       const wasOnline = wsGateway.isUserOnline(userId);
       wsGateway.registerClient(userId, client);
+      const userRecord = db.users.get(userId);
+      const connectedAt = new Date();
+      if (userRecord) {
+        userRecord.lastSeenAt = connectedAt;
+      }
 
       const deliveredChanged = MessagingService.markDeliveredForUser(userId);
       if (deliveredChanged && postgresStore.isEnabled()) {
@@ -98,7 +104,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       }
 
       if (!wasOnline) {
-        notifyPartnersPresence(userId, true);
+        notifyPartnersPresence(userId, true, connectedAt);
       }
 
       ws.on('message', async (raw) => {
@@ -143,7 +149,15 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       const handleDisconnect = () => {
         wsGateway.unregisterClient(userId, client);
         if (!wsGateway.isUserOnline(userId)) {
-          notifyPartnersPresence(userId, false);
+          const disconnectedAt = new Date();
+          const u = db.users.get(userId);
+          if (u) {
+            u.lastSeenAt = disconnectedAt;
+            if (postgresStore.isEnabled()) {
+              void postgresStore.syncAll(db).catch(() => {});
+            }
+          }
+          notifyPartnersPresence(userId, false, disconnectedAt);
         }
       };
 

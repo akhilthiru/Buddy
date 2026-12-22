@@ -112,6 +112,7 @@ class PostgresStore {
           ? r.phone_encrypted
           : Buffer.from(r.phone_encrypted),
         status: r.status,
+        lastSeenAt: r.last_seen_at ? new Date(r.last_seen_at) : undefined,
         createdAt: new Date(r.created_at),
         updatedAt: new Date(r.updated_at),
       };
@@ -363,6 +364,7 @@ class PostgresStore {
         user1Id: r.user1_id,
         user2Id: r.user2_id,
         status: r.status,
+        hiddenForUserIds: Array.isArray(r.hidden_for_user_ids) ? r.hidden_for_user_ids : [],
         lastMessageAt: new Date(r.last_message_at),
         createdAt: new Date(r.created_at),
         updatedAt: new Date(r.updated_at),
@@ -461,15 +463,25 @@ class PostgresStore {
     const userIds = Array.from(db.users.keys());
     for (const u of db.users.values()) {
       await client.query(
-        `INSERT INTO users (id, phone_hash, phone_encrypted, status, rewinds_used, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO users (id, phone_hash, phone_encrypted, status, rewinds_used, last_seen_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (id) DO UPDATE SET
            phone_hash = EXCLUDED.phone_hash,
            phone_encrypted = EXCLUDED.phone_encrypted,
            status = EXCLUDED.status,
            rewinds_used = EXCLUDED.rewinds_used,
+           last_seen_at = EXCLUDED.last_seen_at,
            updated_at = EXCLUDED.updated_at`,
-        [u.id, u.phoneHash, u.phoneEncrypted, u.status, db.rewindsUsed.get(u.id) || 0, u.createdAt, u.updatedAt]
+        [
+          u.id,
+          u.phoneHash,
+          u.phoneEncrypted,
+          u.status,
+          db.rewindsUsed.get(u.id) || 0,
+          u.lastSeenAt || null,
+          u.createdAt,
+          u.updatedAt,
+        ]
       );
     }
 
@@ -876,14 +888,16 @@ class PostgresStore {
     // 9. Conversations
     for (const c of db.conversations) {
       const [u1, u2] = c.user1Id < c.user2Id ? [c.user1Id, c.user2Id] : [c.user2Id, c.user1Id];
+      const hiddenIds = Array.isArray(c.hiddenForUserIds) ? c.hiddenForUserIds : [];
       await client.query(
-        `INSERT INTO conversations (id, user1_id, user2_id, status, last_message_at, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO conversations (id, user1_id, user2_id, status, hidden_for_user_ids, last_message_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5::uuid[], $6, $7, $8)
          ON CONFLICT (id) DO UPDATE SET
            status = EXCLUDED.status,
+           hidden_for_user_ids = EXCLUDED.hidden_for_user_ids,
            last_message_at = EXCLUDED.last_message_at,
            updated_at = EXCLUDED.updated_at`,
-        [c.id, u1, u2, c.status, c.lastMessageAt, c.createdAt, c.updatedAt]
+        [c.id, u1, u2, c.status, hiddenIds, c.lastMessageAt, c.createdAt, c.updatedAt]
       );
     }
 

@@ -7,6 +7,7 @@ import {
   getMissingBasicFields,
 } from '../lib/profile-progress.ts';
 import { createAutoSaveController } from '../lib/auto-save.ts';
+import { renderStatusDot, formatLastOnline } from '../lib/presence.ts';
 
 export function renderClientAppHtml(): string {
   return `<!DOCTYPE html>
@@ -2656,6 +2657,7 @@ export function renderClientAppHtml(): string {
       margin: 0 auto;
     }
     .chat-conv-row {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -2669,6 +2671,27 @@ export function renderClientAppHtml(): string {
     }
     .chat-conv-row:hover {
       background: var(--surface-subtle);
+    }
+    .chat-filter-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .chat-filter-tab {
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .chat-filter-tab.active {
+      background: var(--brand-tint);
+      border-color: var(--brand-primary);
+      color: var(--brand-tint-text);
     }
     .chat-conv-avatar-btn {
       position: relative;
@@ -2688,15 +2711,87 @@ export function renderClientAppHtml(): string {
       object-fit: cover;
       display: block;
     }
-    .chat-online-dot {
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94A3B8;
+      flex-shrink: 0;
+    }
+    .status-dot.is-online {
+      background: var(--success);
+    }
+    .status-dot.is-offline {
+      background: #94A3B8;
+    }
+    .status-dot.status-dot-avatar {
       position: absolute;
       bottom: 1px;
       right: 1px;
       width: 11px;
       height: 11px;
-      border-radius: 50%;
-      background: var(--success);
       border: 2px solid var(--card-bg);
+    }
+    .chat-conv-presence {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+    .chat-row-actions {
+      position: relative;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+    }
+    .chat-row-menu-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chat-row-menu-btn:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+    .chat-row-menu {
+      position: absolute;
+      top: 34px;
+      right: 0;
+      min-width: 112px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      display: none;
+      z-index: 25;
+      box-shadow: var(--shadow-md);
+    }
+    .chat-row-menu.active {
+      display: block;
+    }
+    .chat-row-menu-item {
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chat-row-menu-item:hover {
+      background: var(--surface-subtle);
     }
     .chat-conv-info {
       flex: 1;
@@ -2904,9 +2999,9 @@ export function renderClientAppHtml(): string {
       cursor: pointer;
     }
     .chat-partner-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+    .chat-partner-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .chat-partner-name { font-size: 15px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .chat-partner-status { font-size: 11.5px; color: var(--success); font-weight: 600; display: flex; align-items: center; gap: 4px; }
-    .chat-partner-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+    .chat-partner-status { font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
     .chat-header-actions {
       display: flex;
       align-items: center;
@@ -5004,10 +5099,8 @@ export function renderClientAppHtml(): string {
 
           <!-- Action Buttons -->
           <div class="action-controls">
-            <button class="action-btn action-rewind" onclick="handleRewind()" title="Rewind last swipe" aria-label="Rewind last swipe">↺</button>
-            <button class="action-btn action-pass" onclick="handlePass()" title="Pass candidate" aria-label="Pass candidate">✕</button>
-            <button class="action-btn action-superlike" onclick="handleSuperlike()" title="Superlike candidate" aria-label="Superlike candidate">★</button>
-            <button class="action-btn action-like" onclick="handleLike()" title="Like candidate" aria-label="Like candidate">♥</button>
+            <button class="action-btn action-pass" onclick="handlePass()" title="Reject" aria-label="Reject candidate">✕</button>
+            <button class="action-btn action-like" onclick="handleLike()" title="Love" aria-label="Love candidate">♥</button>
           </div>
         </div>
       </div>
@@ -5024,6 +5117,10 @@ export function renderClientAppHtml(): string {
             <h2 style="font-size: 22px; font-weight: 800; color: var(--text);">Chats</h2>
             <span class="match-count-pill" id="chatsHeaderPill">0</span>
           </div>
+        </div>
+        <div class="chat-filter-tabs" role="tablist" aria-label="Chat filter">
+          <button type="button" id="chatTabAll" class="chat-filter-tab active" role="tab" aria-selected="true" onclick="setChatFilter('all')">All</button>
+          <button type="button" id="chatTabUnread" class="chat-filter-tab" role="tab" aria-selected="false" onclick="setChatFilter('unread')">Unread</button>
         </div>
         <div id="chatsLocationBanner" class="discover-loc-banner" style="display: none;"></div>
 
@@ -5054,8 +5151,11 @@ export function renderClientAppHtml(): string {
             </button>
             <div class="chat-partner-box" id="chatHeaderProfileBtn" role="button" tabindex="0" onclick="viewPartnerProfileFromChat()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();viewPartnerProfileFromChat();}">
               <div style="min-width: 0;">
-                <div class="chat-partner-name" id="chatName">Chat</div>
-                <div class="chat-partner-status" id="chatStatus">Offline</div>
+                <div class="chat-partner-name-row">
+                  <span class="chat-partner-name" id="chatName">Chat</span>
+                  <span id="chatHeaderDot"></span>
+                </div>
+                <div class="chat-partner-status" id="chatStatus" style="display: none;"></div>
               </div>
             </div>
           </div>
@@ -7499,6 +7599,8 @@ export function renderClientAppHtml(): string {
     ${getMissingBasicFields.toString()}
     const getMissingInterestFields = getMissingBasicFields;
     ${createAutoSaveController.toString()}
+    ${renderStatusDot.toString()}
+    ${formatLastOnline.toString()}
 
     const autoSaveRegistry = {};
 
@@ -12081,56 +12183,6 @@ export function renderClientAppHtml(): string {
       if (!bubble || typeof bubble.getBoundingClientRect !== 'function') return;
       const inTopBar = typeof wrap.closest === 'function' && Boolean(wrap.closest('.card-top-badges'));
       if (wrap.classList && typeof wrap.classList.remove === 'function') {
-        wrap.classList.remove('is-flipped-down');
-      }
-      bubble.style.setProperty('--tip-shift', '0px');
-      let rect = bubble.getBoundingClientRect();
-      const pad = 12;
-      const vw = window.innerWidth || 360;
-      const vh = window.innerHeight || 800;
-      if (!inTopBar && rect.top < pad && wrap.classList && typeof wrap.classList.add === 'function') {
-        wrap.classList.add('is-flipped-down');
-        rect = bubble.getBoundingClientRect();
-        if (rect.bottom > vh - pad) {
-          wrap.classList.remove('is-flipped-down');
-          rect = bubble.getBoundingClientRect();
-        }
-      }
-      let shift = 0;
-      if (rect.left < pad) {
-        shift = pad - rect.left;
-      } else if (rect.right > vw - pad) {
-        shift = (vw - pad) - rect.right;
-      }
-      if (shift !== 0) {
-        bubble.style.setProperty('--tip-shift', Math.round(shift) + 'px');
-      }
-    }
-
-    function closeAllMatchTooltips(exceptWrap) {
-      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
-      const openTips = document.querySelectorAll('.match-tip-wrap.is-open, .match-tip-wrap.is-hover-open, .match-tip-wrap.is-focus-open');
-      openTips.forEach((w) => {
-        if (exceptWrap && w === exceptWrap) return;
-        w.classList.remove('is-open', 'is-hover-open', 'is-focus-open');
-        const btn = typeof w.querySelector === 'function' ? w.querySelector('.match-tip-trigger') : null;
-        const bubble = typeof w.querySelector === 'function' ? w.querySelector('.match-tip-bubble') : null;
-        if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
-        if (bubble && typeof bubble.setAttribute === 'function') bubble.setAttribute('aria-hidden', 'true');
-      });
-    }
-
-    function toggleMatchTooltip(btn, evt) {
-      if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
-      if (!btn || typeof btn.closest !== 'function') return;
-      const wrap = btn.closest('.match-tip-wrap');
-      if (!wrap) return;
-      const willOpen = !wrap.classList.contains('is-open');
-      closeAllMatchTooltips(willOpen ? wrap : null);
-      if (willOpen) {
-        wrap.classList.add('is-open');
-        if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'true');
-        const bubble = typeof wrap.querySelector === 'function' ? wrap.querySelector('.match-tip-bubble') : null;
         if (bubble && typeof bubble.setAttribute === 'function') bubble.setAttribute('aria-hidden', 'false');
         positionMatchTooltip(wrap);
       } else {
@@ -12926,16 +12978,14 @@ export function renderClientAppHtml(): string {
       }
 
       if (eventName === 'PRESENCE') {
+        const nowIso = new Date().toISOString();
         const conv = allLoadedConversations.find((c) => c.participant && c.participant.id === payload.userId);
         if (conv && conv.participant) {
           conv.participant.isOnline = Boolean(payload.online);
+          conv.participant.lastSeenAt = payload.lastSeenAt || nowIso;
         }
         if (activeChatPartner && activeChatPartner.userId === payload.userId) {
-          const stEl = document.getElementById('chatStatus');
-          if (stEl) {
-            stEl.textContent = payload.online ? 'Online' : 'Offline';
-            stEl.classList.toggle('is-offline', !payload.online);
-          }
+          updateChatHeaderPresence(Boolean(payload.online), payload.lastSeenAt || (conv && conv.participant && conv.participant.lastSeenAt) || nowIso);
         }
         renderConversationsList();
         return;
@@ -12943,11 +12993,16 @@ export function renderClientAppHtml(): string {
 
       if (eventName === 'TYPING') {
         if (activeConversationId === payload.conversationId) {
-          const stEl = document.getElementById('chatStatus');
-          if (stEl) {
-            const conv = allLoadedConversations.find((c) => c.id === activeConversationId);
-            const isOnline = conv && conv.participant ? Boolean(conv.participant.isOnline) : true;
-            stEl.textContent = payload.isTyping ? 'Typing...' : (isOnline ? 'Online' : 'Offline');
+          const conv = allLoadedConversations.find((c) => c.id === activeConversationId);
+          const p = conv && conv.participant ? conv.participant : null;
+          if (payload.isTyping) {
+            const stEl = document.getElementById('chatStatus');
+            if (stEl) {
+              stEl.textContent = 'Typing...';
+              stEl.style.display = 'block';
+            }
+          } else {
+            updateChatHeaderPresence(Boolean(p && p.isOnline), p && p.lastSeenAt);
           }
         }
         return;
@@ -13013,9 +13068,85 @@ export function renderClientAppHtml(): string {
     }
 
     let currentRenderedConversations = [];
+    let activeChatFilter = 'all';
+    let openChatRowMenuId = null;
+
+    function setChatFilter(filter) {
+      activeChatFilter = filter === 'unread' ? 'unread' : 'all';
+      const allTab = document.getElementById('chatTabAll');
+      const unreadTab = document.getElementById('chatTabUnread');
+      if (allTab) {
+        allTab.classList.toggle('active', activeChatFilter === 'all');
+        allTab.setAttribute('aria-selected', activeChatFilter === 'all' ? 'true' : 'false');
+      }
+      if (unreadTab) {
+        unreadTab.classList.toggle('active', activeChatFilter === 'unread');
+        unreadTab.setAttribute('aria-selected', activeChatFilter === 'unread' ? 'true' : 'false');
+      }
+      renderConversationsList();
+    }
+
+    function updateChatHeaderPresence(isOnline, lastSeenAt) {
+      const dotEl = document.getElementById('chatHeaderDot');
+      if (dotEl) {
+        dotEl.innerHTML = renderStatusDot(Boolean(isOnline));
+      }
+      const stEl = document.getElementById('chatStatus');
+      if (stEl) {
+        const text = formatLastOnline(Boolean(isOnline), lastSeenAt);
+        stEl.textContent = text;
+        stEl.style.display = text ? 'block' : 'none';
+      }
+    }
+
+    function toggleChatRowMenu(evt, convId) {
+      if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+      openChatRowMenuId = openChatRowMenuId === convId ? null : convId;
+      document.querySelectorAll('.chat-row-menu').forEach((menuEl) => {
+        menuEl.classList.toggle('active', menuEl.getAttribute('data-menu-conv-id') === openChatRowMenuId);
+      });
+    }
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('click', () => {
+        if (openChatRowMenuId) {
+          openChatRowMenuId = null;
+          document.querySelectorAll('.chat-row-menu.active').forEach((el) => el.classList.remove('active'));
+        }
+      });
+    }
+
+    async function removeChatFromList(evt, convId) {
+      if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+      openChatRowMenuId = null;
+      if (!convId || !currentToken) return;
+      try {
+        const res = await fetch('/api/v1/conversations/' + encodeURIComponent(convId) + '/remove', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + currentToken }
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          showToast(errData.detail || 'Could not remove chat');
+          return;
+        }
+        allLoadedConversations = allLoadedConversations.filter((c) => c.id !== convId);
+        if (activeConversationId === convId) {
+          closeChatAndBackToList();
+        }
+        updateUnreadBadges();
+        renderConversationsList();
+        showToast('Removed from chat list');
+        loadFeed().catch(() => {});
+      } catch (e) {
+        showToast('Error removing chat');
+      }
+    }
 
     function renderConversationsList() {
-      currentRenderedConversations = [...allLoadedConversations];
+      currentRenderedConversations = activeChatFilter === 'unread'
+        ? allLoadedConversations.filter((c) => (Number(c.unreadCount) || 0) > 0)
+        : [...allLoadedConversations];
       renderDesktopConversations(currentRenderedConversations);
       renderMobileConversations(currentRenderedConversations);
     }
@@ -13048,28 +13179,35 @@ export function renderClientAppHtml(): string {
       const snippet = lastMsg && lastMsg.content ? lastMsg.content : 'Say hello';
       const ts = formatChatTimestamp((lastMsg && lastMsg.createdAt) || conv.lastMessageAt);
       const unread = Number(conv.unreadCount) || 0;
+      const presenceText = formatLastOnline(Boolean(p.isOnline), p.lastSeenAt);
 
       const distText = (typeof conv.distanceKm === 'number' && Number.isFinite(conv.distanceKm))
-        ? (conv.distanceKm + ' km away')
+        ? (Math.max(1, Math.round(conv.distanceKm)) + ' km away')
         : '';
-      const areaText = (conv.location && (conv.location.area || conv.location.displayName)) || '';
-      const locDistLine = [areaText, distText].filter(Boolean).join(' · ');
+      const convIdEsc = escapeHtml(conv.id || '');
 
-      return '<div class="chat-conv-row" data-conv-id="' + escapeHtml(conv.id || '') + '" data-user-id="' + escapeHtml(p.id || '') + '" onclick="openChatByIndex(' + idx + ')">' +
+      return '<div class="chat-conv-row" data-conv-id="' + convIdEsc + '" data-user-id="' + escapeHtml(p.id || '') + '" onclick="openChatByIndex(' + idx + ')">' +
         '<button type="button" class="chat-conv-avatar-btn" onclick="event.stopPropagation(); openPhotoViewer(&apos;' + escapeHtml(avatar) + '&apos;, &apos;' + escapeHtml(name) + '&apos;)" aria-label="View ' + escapeHtml(name) + ' photo">' +
           '<img src="' + escapeHtml(avatar) + '" class="chat-conv-avatar" alt="' + escapeHtml(name) + '">' +
-          (p.isOnline ? '<span class="chat-online-dot" aria-label="Online"></span>' : '') +
+          renderStatusDot(Boolean(p.isOnline), 'status-dot-avatar') +
         '</button>' +
         '<div class="chat-conv-info">' +
           '<div class="chat-conv-top">' +
             '<span class="chat-conv-name">' + escapeHtml(name) + '</span>' +
             (ts ? '<span class="chat-conv-time">' + escapeHtml(ts) + '</span>' : '') +
           '</div>' +
+          (presenceText ? '<div class="chat-conv-presence">' + escapeHtml(presenceText) + '</div>' : '') +
           '<div class="chat-conv-bottom">' +
             '<span class="chat-conv-snippet' + (unread > 0 ? ' unread' : '') + '">' + escapeHtml(snippet) + '</span>' +
             (unread > 0 ? '<span class="chat-unread-badge" aria-label="' + unread + ' unread messages">' + unread + '</span>' : '') +
           '</div>' +
-          (locDistLine ? '<div class="chat-conv-dist">📍 ' + escapeHtml(locDistLine) + '</div>' : '') +
+          (distText ? '<div class="chat-conv-dist">' + escapeHtml(distText) + '</div>' : '') +
+        '</div>' +
+        '<div class="chat-row-actions">' +
+          '<button type="button" class="chat-row-menu-btn" onclick="toggleChatRowMenu(event, &apos;' + convIdEsc + '&apos;)" aria-label="Chat actions for ' + escapeHtml(name) + '">⋯</button>' +
+          '<div class="chat-row-menu' + (openChatRowMenuId === conv.id ? ' active' : '') + '" data-menu-conv-id="' + convIdEsc + '" role="menu">' +
+            '<button type="button" class="chat-row-menu-item" role="menuitem" onclick="removeChatFromList(event, &apos;' + convIdEsc + '&apos;)">Remove</button>' +
+          '</div>' +
         '</div>' +
       '</div>';
     }
@@ -13109,6 +13247,13 @@ export function renderClientAppHtml(): string {
       }
 
       if (!conversations || conversations.length === 0) {
+        if (activeChatFilter === 'unread') {
+          grid.innerHTML =
+            '<div style="background: var(--card-bg); border-radius: 14px; padding: 36px 20px; text-align: center; color: var(--text-muted); font-size: 14px;">' +
+              'No unread chats.' +
+            '</div>';
+          return;
+        }
         grid.innerHTML = 
           '<div style="background: var(--card-bg); border-radius: 14px; padding: 36px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;">' +
             '<div style="font-size: 38px;">💬</div>' +
@@ -13158,7 +13303,7 @@ export function renderClientAppHtml(): string {
       if (!conversations || conversations.length === 0) {
         list.innerHTML = 
           '<div style="background: var(--card-bg); border-radius: 14px; padding: 32px 16px; text-align: center; color: var(--text-muted); font-size: 13px;">' +
-            'No conversations yet.' +
+            (activeChatFilter === 'unread' ? 'No unread chats.' : 'No conversations yet.') +
           '</div>';
         return;
       }
@@ -13291,11 +13436,7 @@ export function renderClientAppHtml(): string {
 
       document.getElementById('chatName').textContent = partnerName;
       document.getElementById('chatAvatar').src = partnerAvatar;
-      const stEl = document.getElementById('chatStatus');
-      if (stEl) {
-        const online = Boolean(part && part.isOnline);
-        stEl.textContent = online ? 'Online' : 'Offline';
-      }
+      updateChatHeaderPresence(Boolean(part && part.isOnline), part && part.lastSeenAt);
       setChatInputEnabled(true);
 
       const stream = document.getElementById('msgStream');
