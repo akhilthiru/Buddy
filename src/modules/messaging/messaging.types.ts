@@ -15,6 +15,7 @@ export interface ConversationParticipant {
   avatarUrl?: string;
   verificationBadge: string;
   isOnline?: boolean;
+  lastSeenAt?: string;
 }
 
 export interface ConversationItem {

@@ -95,6 +95,9 @@ export class BuddyApp {
         throw new ForbiddenError(`Account is ${effectiveStatus.toLowerCase()}`);
       }
 
+      if (dbUser) {
+        dbUser.lastSeenAt = new Date();
+      }
       req.user = {
         userId: decoded.sub,
         role: decoded.role || 'USER',
@@ -136,6 +139,9 @@ export class BuddyApp {
         return;
       }
 
+      if (dbUser) {
+        dbUser.lastSeenAt = new Date();
+      }
       req.user = {
         userId: decoded.sub,
         role: decoded.role || 'USER',
@@ -797,6 +803,16 @@ export class BuddyApp {
       this.authenticate(req);
       MessagingService.archiveConversation(archiveConvMatch.params.conversationId, req.user!.userId);
       return noContent();
+    }
+
+    const removeConvMatch = this.matchRoute('/api/v1/conversations/:conversationId/remove', path);
+    if (method === 'POST' && removeConvMatch.matched) {
+      this.authenticate(req);
+      const resRemove = MessagingService.removeConversationFromList(
+        removeConvMatch.params.conversationId,
+        req.user!.userId
+      );
+      return json(200, resRemove);
     }
 
     // ==========================================

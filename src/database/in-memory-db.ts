@@ -18,6 +18,7 @@ export interface DbUser {
   phoneHash: string;
   phoneEncrypted: Buffer;
   status: UserStatus;
+  lastSeenAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -71,6 +72,7 @@ export interface DbConversation {
   user1Id: string;
   user2Id: string;
   status: 'ACTIVE' | 'ARCHIVED' | 'TERMINATED';
+  hiddenForUserIds?: string[];
   lastMessageAt: Date;
   createdAt: Date;
   updatedAt: Date;

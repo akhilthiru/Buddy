@@ -182,6 +182,12 @@ export class MessagingService {
       (m) => m.conversationId === conv.id && m.senderUserId !== userId && m.status !== 'READ'
     ).length;
 
+    const partnerUser = db.users.get(partnerId);
+    const isPartnerOnline = wsGateway.isUserOnline(partnerId);
+    const partnerLastSeenAt = isPartnerOnline
+      ? new Date().toISOString()
+      : (partnerUser?.lastSeenAt || partnerProfile?.updatedAt || partnerUser?.updatedAt)?.toISOString();
+
     const item: ConversationItem = {
       id: conv.id,
       participant: {
@@ -189,7 +195,8 @@ export class MessagingService {
         displayName: partnerProfile ? partnerProfile.displayName : 'Buddy User',
         avatarUrl,
         verificationBadge: partnerProfile ? partnerProfile.verificationBadge : 'UNVERIFIED',
-        isOnline: wsGateway.isUserOnline(partnerId),
+        isOnline: isPartnerOnline,
+        ...(partnerLastSeenAt ? { lastSeenAt: partnerLastSeenAt } : {}),
       },
       lastMessage: lastMsg
         ? {
@@ -254,14 +261,21 @@ export class MessagingService {
         user1Id,
         user2Id,
         status: 'ACTIVE',
+        hiddenForUserIds: [],
         lastMessageAt: now,
         createdAt: now,
         updatedAt: now,
       };
       db.conversations.push(conv);
-    } else if (conv.status !== 'ACTIVE') {
-      conv.status = 'ACTIVE';
-      conv.updatedAt = now;
+    } else {
+      if (conv.status !== 'ACTIVE') {
+        conv.status = 'ACTIVE';
+        conv.updatedAt = now;
+      }
+      if (Array.isArray(conv.hiddenForUserIds) && conv.hiddenForUserIds.includes(userId)) {
+        conv.hiddenForUserIds = conv.hiddenForUserIds.filter((id) => id !== userId);
+        conv.updatedAt = now;
+      }
     }
 
     const viewerProfile = db.userProfiles.get(userId);
@@ -305,6 +319,7 @@ export class MessagingService {
       .filter((c) => {
         if (c.status === 'TERMINATED') return false;
         if (c.user1Id !== userId && c.user2Id !== userId) return false;
+        if (Array.isArray(c.hiddenForUserIds) && c.hiddenForUserIds.includes(userId)) return false;
         const partnerId = c.user1Id === userId ? c.user2Id : c.user1Id;
         if (SafetyService.isBlockedBetween(userId, partnerId)) return false;
         return true;
@@ -476,6 +491,7 @@ export class MessagingService {
 
     db.messages.push(message);
     conv.lastMessageAt = now;
+    conv.hiddenForUserIds = [];
 
     const chatItem: ChatMessageItem = {
       id: message.id,
@@ -544,5 +560,45 @@ export class MessagingService {
     this.assertBasicDetailsComplete(userId);
 
     conv.status = 'ARCHIVED';
+  }
+
+  /**
+   * Removes a user from the caller's chat list without deleting message history,
+   * and clears prior discovery swipe records so the user appears in Discover again.
+   */
+  static removeConversationFromList(
+    conversationId: string,
+    userId: string
+  ): { success: boolean; conversationId: string; removedPartnerId: string } {
+    const conv = db.conversations.find((c) => c.id === conversationId);
+    if (!conv) {
+      throw new NotFoundError('Conversation not found');
+    }
+
+    if (conv.user1Id !== userId && conv.user2Id !== userId) {
+      throw new ForbiddenError('You are not a participant in this conversation');
+    }
+
+    this.assertBasicDetailsComplete(userId);
+
+    const partnerId = conv.user1Id === userId ? conv.user2Id : conv.user1Id;
+    if (!Array.isArray(conv.hiddenForUserIds)) {
+      conv.hiddenForUserIds = [];
+    }
+    if (!conv.hiddenForUserIds.includes(userId)) {
+      conv.hiddenForUserIds.push(userId);
+    }
+    conv.updatedAt = new Date();
+
+    // Remove the caller's swipe record for this partner so they reappear in Discover/Match
+    db.discoverySwipes = db.discoverySwipes.filter(
+      (s) => !(s.actorUserId === userId && s.targetUserId === partnerId)
+    );
+
+    return {
+      success: true,
+      conversationId: conv.id,
+      removedPartnerId: partnerId,
+    };
   }
 }
