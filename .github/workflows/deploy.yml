@@ -1,0 +1,38 @@
+name: Deploy Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy-landing-site:
+    name: Deploy Landing Site (Cloudflare Pages)
+    runs-on: ubuntu-latest
+    if: ${{ vars.ENABLE_CLOUDFLARE_DEPLOY == 'true' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Publish landing-site to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy landing-site --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'buddy-landing' }} --branch=main
+
+  deploy-backend:
+    name: Trigger Backend Deploy (Render)
+    runs-on: ubuntu-latest
+    if: ${{ vars.ENABLE_RENDER_DEPLOY == 'true' }}
+    steps:
+      - name: Trigger Render Deploy Hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL secret is missing"
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL"
+

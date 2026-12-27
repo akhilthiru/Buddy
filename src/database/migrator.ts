@@ -36,46 +36,66 @@ export class DatabaseMigrator {
     return fs.readFileSync(filePath, 'utf8');
   }
 
+  private static createPool(PoolCtor: typeof import('pg').Pool) {
+    return new PoolCtor({
+      connectionString: env.DATABASE_URL,
+      max: 5,
+      idleTimeoutMillis: 20000,
+      connectionTimeoutMillis: 10000,
+    });
+  }
+
   static async runUp(): Promise<boolean> {
     const files = this.listUpMigrations();
+    const maxAttempts = env.NODE_ENV === 'production' ? 3 : 1;
 
-    try {
-      const { Pool } = await import('pg');
-      const pool = new Pool({ connectionString: env.DATABASE_URL });
-      const client = await pool.connect();
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        await client.query(`
-          CREATE TABLE IF NOT EXISTS schema_migrations (
-            version VARCHAR(120) PRIMARY KEY,
-            applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-          );
-        `);
+        const { Pool } = await import('pg');
+        const pool = this.createPool(Pool);
+        const client = await pool.connect();
+        try {
+          await client.query(`
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+              version VARCHAR(120) PRIMARY KEY,
+              applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+          `);
 
-        const appliedRes = await client.query<{ version: string }>(
-          'SELECT version FROM schema_migrations'
-        );
-        const applied = new Set(appliedRes.rows.map((r) => r.version));
-
-        for (const file of files) {
-          if (applied.has(file)) continue;
-          console.log(`[Migrator] Applying migration: ${file}`);
-          const sql = this.getUpSql(file);
-          await client.query(sql);
-          await client.query(
-            'INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING',
-            [file]
+          const appliedRes = await client.query<{ version: string }>(
+            'SELECT version FROM schema_migrations'
           );
-          console.log(`[Migrator] Applied ${file} successfully.`);
+          const applied = new Set(appliedRes.rows.map((r) => r.version));
+
+          for (const file of files) {
+            if (applied.has(file)) continue;
+            console.log(`[Migrator] Applying migration: ${file}`);
+            const sql = this.getUpSql(file);
+            await client.query(sql);
+            await client.query(
+              'INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING',
+              [file]
+            );
+            console.log(`[Migrator] Applied ${file} successfully.`);
+          }
+          return true;
+        } finally {
+          client.release();
+          await pool.end();
         }
-        return true;
-      } finally {
-        client.release();
-        await pool.end();
+      } catch (err: any) {
+        if (attempt < maxAttempts) {
+          console.warn(
+            `[Migrator] PostgreSQL connection attempt ${attempt}/${maxAttempts} failed (${err.message}); retrying in 1.5s...`
+          );
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          continue;
+        }
+        console.warn(`[Migrator] Live PostgreSQL connection skipped or unavailable: ${err.message}`);
+        return false;
       }
-    } catch (err: any) {
-      console.warn(`[Migrator] Live PostgreSQL connection skipped or unavailable: ${err.message}`);
-      return false;
     }
+    return false;
   }
 
   static async runDown(): Promise<boolean> {

@@ -1,5 +1,12 @@
-// Configure this to your deployed Buddy PWA origin (no trailing slash)
-const APP_URL = window.BUDDY_APP_URL || 'http://localhost:3000';
+// Configure this to your deployed Buddy PWA origin (no trailing slash).
+// Replace the Render placeholder below once your Render web service URL is created.
+const DEFAULT_PROD_APP_URL = 'https://buddy-app.onrender.com';
+const isLocalHost =
+  window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+const APP_URL = (
+  window.BUDDY_APP_URL ||
+  (isLocalHost ? 'http://localhost:3000' : DEFAULT_PROD_APP_URL)
+).replace(/\/+$/, '');
 
 (function initLanding() {
   const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
