@@ -1,17 +1,54 @@
 import crypto from 'node:crypto';
 import { db } from '../../database/in-memory-db.ts';
+import { wsGateway } from '../messaging/websocket.gateway.ts';
 import { BadRequestError, NotFoundError } from '../../common/errors/problem-details.ts';
 import type {
   BlockUserRequest,
+  BlockedUserItem,
   ReportUserRequest,
   ReportUserResponse,
 } from './safety.types.ts';
 
 export class SafetyService {
   /**
-   * Instantly blocks a user bidirectionally (FR-27).
+   * Checks whether either user has blocked the other.
    */
-  static blockUser(blockerUserId: string, req: BlockUserRequest): { success: boolean } {
+  static isBlockedBetween(userAId: string, userBId: string): boolean {
+    if (!userAId || !userBId) return false;
+    return db.userBlocks.some(
+      (b) =>
+        (b.blockerUserId === userAId && b.blockedUserId === userBId) ||
+        (b.blockerUserId === userBId && b.blockedUserId === userAId)
+    );
+  }
+
+  /**
+   * Lists users blocked by `blockerUserId`.
+   */
+  static listBlockedUsers(blockerUserId: string): BlockedUserItem[] {
+    return db.userBlocks
+      .filter((b) => b.blockerUserId === blockerUserId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((b) => {
+        const profile = db.userProfiles.get(b.blockedUserId);
+        const primaryPhoto = profile?.photos?.[0]?.photoUrl;
+        return {
+          userId: b.blockedUserId,
+          displayName: profile?.displayName || 'Buddy User',
+          avatarUrl: profile?.avatarUrl || primaryPhoto,
+          blockedAt: b.createdAt.toISOString(),
+          reason: b.reason,
+        };
+      });
+  }
+
+  /**
+   * Instantly blocks a user, terminates any active conversation, and notifies connected clients (FR-27).
+   */
+  static blockUser(
+    blockerUserId: string,
+    req: BlockUserRequest
+  ): { success: boolean; conversationId?: string } {
     if (blockerUserId === req.targetUserId) {
       throw new BadRequestError('Cannot block yourself');
     }
@@ -35,7 +72,7 @@ export class SafetyService {
       });
     }
 
-    // Terminate any active conversation
+    // Terminate any active conversation between the two users
     const conv = db.conversations.find(
       (c) =>
         (c.user1Id === blockerUserId && c.user2Id === req.targetUserId) ||
@@ -43,13 +80,22 @@ export class SafetyService {
     );
     if (conv) {
       conv.status = 'TERMINATED';
+      conv.updatedAt = new Date();
     }
 
-    return { success: true };
+    const payload = {
+      conversationId: conv ? conv.id : '',
+      blockerUserId,
+      blockedUserId: req.targetUserId,
+    };
+    wsGateway.sendToUser(blockerUserId, 'USER_BLOCKED', payload);
+    wsGateway.sendToUser(req.targetUserId, 'USER_BLOCKED', payload);
+
+    return { success: true, conversationId: conv?.id };
   }
 
   /**
-   * Unblocks a user.
+   * Unblocks a user and restores a terminated conversation if no reverse block remains.
    */
   static unblockUser(blockerUserId: string, targetUserId: string): { success: boolean } {
     const index = db.userBlocks.findIndex(
@@ -60,6 +106,25 @@ export class SafetyService {
     }
 
     db.userBlocks.splice(index, 1);
+
+    const conv = db.conversations.find(
+      (c) =>
+        (c.user1Id === blockerUserId && c.user2Id === targetUserId) ||
+        (c.user2Id === blockerUserId && c.user1Id === targetUserId)
+    );
+    if (conv && conv.status === 'TERMINATED' && !this.isBlockedBetween(blockerUserId, targetUserId)) {
+      conv.status = 'ACTIVE';
+      conv.updatedAt = new Date();
+    }
+
+    const payload = {
+      conversationId: conv ? conv.id : '',
+      unblockerUserId: blockerUserId,
+      unblockedUserId: targetUserId,
+    };
+    wsGateway.sendToUser(blockerUserId, 'USER_UNBLOCKED', payload);
+    wsGateway.sendToUser(targetUserId, 'USER_UNBLOCKED', payload);
+
     return { success: true };
   }
 

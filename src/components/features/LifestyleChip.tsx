@@ -64,8 +64,8 @@ export const LifestyleChip: React.FC<LifestyleChipProps> = ({
       className={cn(
         'group relative flex items-center justify-between p-3.5 rounded-xl border-2 transition-all cursor-pointer select-none min-h-[48px]',
         isSelected
-          ? 'bg-teal-50 border-teal-600 text-teal-950 shadow-xs'
-          : 'bg-white border-slate-200 text-slate-700 hover:border-teal-400 hover:bg-slate-50',
+          ? 'bg-brand-tint border-brand-primary text-brand-tint-text shadow-xs'
+          : 'bg-white border-slate-200 text-slate-700 hover:border-brand-primary hover:bg-slate-50',
         className
       )}
       onClick={onToggle}
@@ -83,7 +83,7 @@ export const LifestyleChip: React.FC<LifestyleChipProps> = ({
         <div
           className={cn(
             'w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors',
-            isSelected ? 'bg-teal-600 border-teal-600 text-white' : 'border-slate-300 bg-white'
+            isSelected ? 'bg-brand-primary border-brand-primary text-brand-on-primary' : 'border-slate-300 bg-white'
           )}
         >
           {isSelected && (
@@ -94,30 +94,6 @@ export const LifestyleChip: React.FC<LifestyleChipProps> = ({
         </div>
         <span className="text-sm font-semibold">{label}</span>
       </div>
-
-      {/* Dealbreaker pinning toggle */}
-      {isSelected && onToggleDealbreaker && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleDealbreaker();
-          }}
-          title={isDealbreaker ? 'Dealbreaker pinned' : 'Mark as non-negotiable dealbreaker'}
-          className={cn(
-            'flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold transition-colors ml-2',
-            isDealbreaker
-              ? 'bg-coral-100 text-coral-800 border border-coral-300'
-              : 'text-slate-400 hover:text-slate-600 hover:bg-slate-200/60'
-          )}
-        >
-          <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-          </svg>
-          <span>{isDealbreaker ? 'Dealbreaker' : 'Pin Dealbreaker'}</span>
-        </button>
-      )}
     </div>
   );
 };

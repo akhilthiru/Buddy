@@ -3,12 +3,11 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api/client';
-import { DiscoveryCardItem, CandidateDetailResponse, MatchItem } from '@/lib/api/types';
+import { DiscoveryCardItem, CandidateDetailResponse } from '@/lib/api/types';
 import { MatchCard } from '@/components/features/MatchCard';
 import { InteractionControls } from '@/components/features/InteractionControls';
 import { FilterDrawer, FilterState } from '@/components/features/FilterDrawer';
 import { ProfileDetailModal } from '@/components/features/ProfileDetailModal';
-import { MatchCelebrationModal } from '@/components/features/MatchCelebrationModal';
 import { Button } from '@/components/ui/Button';
 
 export default function DiscoverPage() {
@@ -29,8 +28,7 @@ export default function DiscoverPage() {
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
   const [detailCandidate, setDetailCandidate] = useState<CandidateDetailResponse | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
-  const [celebrationMatch, setCelebrationMatch] = useState<MatchItem | null>(null);
-  const [isCelebrationOpen, setIsCelebrationOpen] = useState<boolean>(false);
+  const [chatPrompt, setChatPrompt] = useState<{ displayName: string; conversationId: string } | null>(null);
 
   // Active filters
   const [activeFilters, setActiveFilters] = useState<FilterState>({
@@ -83,25 +81,12 @@ export default function DiscoverPage() {
           clientMutationId: `mut-${Date.now()}`,
         });
 
-        if (response.isMutualMatch && response.match) {
-          setCelebrationMatch(response.match);
-          setIsCelebrationOpen(true);
+        if ((action === 'LIKE' || action === 'SUPERLIKE') && response.conversationId) {
+          setChatPrompt({ displayName: swipedCard.displayName, conversationId: response.conversationId });
         }
       } catch {
-        // Fallback demo match
         if (action === 'LIKE' || action === 'SUPERLIKE') {
-          setCelebrationMatch({
-            id: 'match-' + Date.now(),
-            matchedUserId: swipedCard.userId,
-            matchedUserDisplayName: swipedCard.displayName,
-            matchedUserAvatarUrl:
-              swipedCard.photos?.[0]?.photoUrl ||
-              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-            compatibilityScore: swipedCard.compatibilityScore,
-            matchedAt: new Date().toISOString(),
-            conversationId: 'conv-001',
-          });
-          setIsCelebrationOpen(true);
+          setChatPrompt({ displayName: swipedCard.displayName, conversationId: 'conv-001' });
         }
       }
     },
@@ -136,7 +121,7 @@ export default function DiscoverPage() {
   // Keyboard navigation shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isDetailOpen || isFilterOpen || isCelebrationOpen) return;
+      if (isDetailOpen || isFilterOpen) return;
 
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -158,7 +143,7 @@ export default function DiscoverPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [executeSwipe, isDetailOpen, isFilterOpen, isCelebrationOpen]);
+  }, [executeSwipe, isDetailOpen, isFilterOpen]);
 
   // Touch handlers for swipe physics
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -211,10 +196,10 @@ export default function DiscoverPage() {
           <button
             type="button"
             onClick={() => setIsFilterOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-full text-xs font-bold text-teal-800 shadow-xs hover:border-teal-400"
+            className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-full text-xs font-bold text-brand-tint-text shadow-xs hover:border-brand-primary"
           >
             <span>{activeFilters.suburbs.join(', ').toLowerCase()}</span>
-            <svg className="w-3.5 h-3.5 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <svg className="w-3.5 h-3.5 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <polyline points="6 9 12 15 18 9" />
             </svg>
           </button>
@@ -224,7 +209,7 @@ export default function DiscoverPage() {
           type="button"
           onClick={() => setIsFilterOpen(true)}
           aria-label="Open discovery filters"
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-bold shadow-xs hover:border-teal-500 hover:text-teal-700 transition-colors"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-bold shadow-xs hover:border-brand-primary hover:text-brand-tint-text transition-colors"
         >
           <svg className="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <line x1="4" y1="21" x2="4" y2="14" />
@@ -240,6 +225,27 @@ export default function DiscoverPage() {
           <span>Filters</span>
         </button>
       </div>
+
+      {/* Direct Chat Banner after Swipe */}
+      {chatPrompt && (
+        <div className="w-full max-w-md md:max-w-4xl mb-3 px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+          <span className="text-xs font-semibold text-emerald-900">
+            Liked <strong>{chatPrompt.displayName}</strong> — chat is ready.
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => router.push(`/chat/${chatPrompt.conversationId}`)}
+            >
+              Start Chat
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setChatPrompt(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Main Discovery Deck / Split Inspector Layout */}
       <div className="w-full max-w-md md:max-w-4xl grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
@@ -271,7 +277,7 @@ export default function DiscoverPage() {
           ) : (
             /* Queue Exhausted Empty State */
             <div className="w-full h-[520px] rounded-3xl bg-white border border-slate-200 shadow-card flex flex-col items-center justify-center p-8 text-center">
-              <div className="w-16 h-16 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center mb-4">
+              <div className="w-16 h-16 rounded-full bg-brand-tint text-brand-tint-text flex items-center justify-center mb-4">
                 <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                   <polyline points="22 4 12 14.01 9 11.01" />
@@ -351,38 +357,13 @@ export default function DiscoverPage() {
                 </kbd>
               </div>
               <div className="flex justify-between items-center py-1">
-                <span>Full Lifestyle Harmony:</span>
+                <span>Full Profile View:</span>
                 <kbd className="px-2 py-0.5 bg-slate-100 rounded font-mono font-bold text-slate-800">
                   Space / Enter
                 </kbd>
               </div>
             </div>
           </div>
-
-          {currentCard && (
-            <div className="bg-teal-50/70 border border-teal-200 rounded-3xl p-5 text-teal-950 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase text-teal-800">
-                  Compatibility Insight
-                </span>
-                <span className="text-xs font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  {currentCard.compatibilityScore}% Harmonic Fit
-                </span>
-              </div>
-              <p className="text-xs font-medium text-slate-700 leading-relaxed">
-                Based on your early sleep routine and strict non-smoking preference, you and{' '}
-                <strong>{currentCard.displayName}</strong> share identical non-negotiables!
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full bg-white text-teal-800 border-teal-300 font-bold"
-                onClick={handleExpandDetail}
-              >
-                Inspect 7-Vector Comparison &gt;
-              </Button>
-            </div>
-          )}
         </div>
       </div>
 
@@ -430,13 +411,6 @@ export default function DiscoverPage() {
         />
       )}
 
-      {/* Mutual Match Celebration Dialog */}
-      <MatchCelebrationModal
-        isOpen={isCelebrationOpen}
-        onClose={() => setIsCelebrationOpen(false)}
-        match={celebrationMatch}
-        onOpenChat={(convId) => router.push(`/chat/${convId}`)}
-      />
     </div>
   );
 }

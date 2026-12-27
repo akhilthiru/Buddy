@@ -45,8 +45,8 @@ export class AuthService {
         'Too many OTP requests. Maximum 3 requests allowed per 15 minutes for this phone number.'
       );
     }
-    // In development or test, allow 123456 or random OTP
-    const isProd = env.NODE_ENV === 'production';
+    const isProd = (process.env.NODE_ENV || env.NODE_ENV) === 'production';
+    const allowPreview = process.env.ALLOW_DEV_OTP_PREVIEW === 'true' || env.ALLOW_DEV_OTP_PREVIEW;
     const otp = isProd ? crypto.randomInt(100000, 999999).toString() : '123456';
     const otpHash = await CryptoUtil.hashSecret(otp);
 
@@ -66,7 +66,7 @@ export class AuthService {
       success: true,
       message: 'OTP sent successfully',
       expiresInSeconds: this.OTP_EXPIRY_SECONDS,
-      previewOtp: isProd ? undefined : otp,
+      previewOtp: !isProd || allowPreview ? otp : undefined,
     };
   }
 
@@ -317,10 +317,13 @@ export class AuthService {
       createdAt: new Date(),
     });
 
+    const isProd = (process.env.NODE_ENV || env.NODE_ENV) === 'production';
+    const allowPreview = process.env.ALLOW_DEV_OTP_PREVIEW === 'true' || env.ALLOW_DEV_OTP_PREVIEW;
+
     return {
       success: true,
       message: `Verification link sent to ${CryptoUtil.maskEmail(email)}`,
-      previewToken: token, // In test/dev environment, return previewToken
+      previewToken: !isProd || allowPreview ? token : undefined,
     };
   }
 

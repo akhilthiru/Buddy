@@ -1,6 +1,13 @@
 import crypto from 'node:crypto';
 import { db } from '../../database/in-memory-db.ts';
 import { NotFoundError, BadRequestError } from '../../common/errors/problem-details.ts';
+import { LocationService } from '../locations/location.service.ts';
+import { SafetyService } from '../safety/safety.service.ts';
+import {
+  LocalPhotoStorageService,
+  saveProfilePhoto,
+  deleteProfilePhoto,
+} from '../storage/photo-storage.service.ts';
 import type {
   UpdateProfileRequest,
   UserProfileResponse,
@@ -24,6 +31,26 @@ export class UsersService {
       throw new NotFoundError('Profile not found for current user');
     }
 
+    const resolvedLoc =
+      profile.location ||
+      LocationService.normalizeProfileLocation(
+        undefined,
+        (profile as any).preferredLocations,
+        profile.preferredSuburbs
+      );
+
+    // Strip exact coordinates from API responses; expose coarse area/city and reselect status to owner
+    const ownerLocation = resolvedLoc
+      ? {
+          displayName: resolvedLoc.displayName,
+          area: resolvedLoc.area,
+          city: resolvedLoc.city,
+          provider: resolvedLoc.provider,
+          providerPlaceId: resolvedLoc.providerPlaceId,
+          needsReselect: Boolean(resolvedLoc.needsReselect),
+        }
+      : undefined;
+
     return {
       id: profile.id,
       userId: profile.userId,
@@ -42,7 +69,10 @@ export class UsersService {
       verificationBadge: profile.verificationBadge,
       avatarUrl: profile.avatarUrl,
       isOnboardingCompleted: profile.isOnboardingCompleted,
+      registrationWizardDismissed: Boolean(profile.registrationWizardDismissed),
+      location: ownerLocation,
       preferredSuburbs: profile.preferredSuburbs,
+      interests: profile.interests || [],
       photos: profile.photos,
       createdAt: profile.createdAt.toISOString(),
       updatedAt: profile.updatedAt.toISOString(),
@@ -62,7 +92,7 @@ export class UsersService {
 
     const age = this.calculateAge(birthDate);
     if (age < 18) {
-      throw new BadRequestError('Users must be at least 18 years of age to use Flatmate');
+      throw new BadRequestError('Users must be at least 18 years of age to use Buddy');
     }
 
     if (req.minBudget < 1000) {
@@ -73,12 +103,29 @@ export class UsersService {
       throw new BadRequestError('Maximum budget must be greater than or equal to minimum budget');
     }
 
-    if (!req.preferredSuburbs || req.preferredSuburbs.length === 0) {
-      throw new BadRequestError('At least one preferred Trivandrum micro-market suburb is required');
+    const existingProfile = db.userProfiles.get(userId);
+    const hasStructuredLoc = Boolean(req.location && (req.location.displayName || req.location.area));
+    const hasLegacySuburbs = Boolean(req.preferredSuburbs && req.preferredSuburbs.length > 0);
+    const hasLegacyRich = Boolean(Array.isArray(req.preferredLocations) && req.preferredLocations.length > 0);
+
+    if (!hasStructuredLoc && !hasLegacySuburbs && !hasLegacyRich && !existingProfile?.location) {
+      throw new BadRequestError('A location is required');
     }
 
-    let profile = db.userProfiles.get(userId);
+    const normalizedLocation = LocationService.normalizeProfileLocation(
+      req.location,
+      req.preferredLocations,
+      req.preferredSuburbs
+    );
+    const nextPreferredSuburbs = hasLegacySuburbs
+      ? req.preferredSuburbs!
+      : (existingProfile?.preferredSuburbs || []);
+
+    let profile = existingProfile;
     const now = new Date();
+    const isCompleted = typeof req.isOnboardingCompleted === 'boolean'
+      ? req.isOnboardingCompleted
+      : true;
 
     if (!profile) {
       const existingVerification = db.institutionVerifications.find(
@@ -105,8 +152,11 @@ export class UsersService {
         maxBudget: req.maxBudget,
         moveInFlexibility: req.moveInFlexibility,
         verificationBadge: initialBadge,
-        isOnboardingCompleted: true,
-        preferredSuburbs: req.preferredSuburbs,
+        isOnboardingCompleted: isCompleted,
+        registrationWizardDismissed: Boolean(req.registrationWizardDismissed),
+        location: normalizedLocation,
+        preferredSuburbs: nextPreferredSuburbs,
+        interests: req.interests || [],
         photos: [],
         createdAt: now,
         updatedAt: now,
@@ -124,9 +174,26 @@ export class UsersService {
       profile.minBudget = req.minBudget;
       profile.maxBudget = req.maxBudget;
       profile.moveInFlexibility = req.moveInFlexibility;
-      profile.preferredSuburbs = req.preferredSuburbs;
-      profile.isOnboardingCompleted = true;
+      if (normalizedLocation) {
+        profile.location = normalizedLocation;
+      }
+      if (hasLegacySuburbs) {
+        profile.preferredSuburbs = req.preferredSuburbs!;
+      }
+      profile.isOnboardingCompleted = isCompleted;
+      if (typeof req.registrationWizardDismissed === 'boolean') {
+        profile.registrationWizardDismissed = req.registrationWizardDismissed;
+      }
+      if (req.interests !== undefined) {
+        profile.interests = req.interests;
+      }
       profile.updatedAt = now;
+    }
+
+    const existingPref = db.userPreferences.get(userId);
+    if (existingPref && req.preferredGender) {
+      existingPref.preferredGender = req.preferredGender;
+      existingPref.updatedAt = now;
     }
 
     return this.getProfile(userId);
@@ -169,6 +236,74 @@ export class UsersService {
     return photo;
   }
 
+  static async uploadProfilePhoto(
+    userId: string,
+    payload: { dataUrl?: string; base64Data?: string; mimeType?: string; filename?: string }
+  ): Promise<UserProfileResponse> {
+    const user = db.users.get(userId);
+    if (!user) {
+      throw new NotFoundError('User not found');
+    }
+
+    const { buffer, mimeType } = LocalPhotoStorageService.parsePhotoPayload(payload);
+    const stored = await saveProfilePhoto({
+      userId,
+      buffer,
+      mimeType,
+      originalName: payload.filename,
+    });
+
+    let profile = db.userProfiles.get(userId);
+    const now = new Date();
+    if (!profile) {
+      profile = {
+        id: crypto.randomUUID(),
+        userId,
+        displayName: '',
+        gender: '' as any,
+        birthDate: new Date('1998-05-15'),
+        occupation: '',
+        modality: '' as any,
+        preferredGender: 'ANY',
+        minBudget: 3000,
+        maxBudget: 9500,
+        moveInFlexibility: 'WITHIN_1_MONTH',
+        verificationBadge: 'UNVERIFIED',
+        isOnboardingCompleted: false,
+        registrationWizardDismissed: false,
+        preferredSuburbs: [],
+        interests: [],
+        photos: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.userProfiles.set(userId, profile);
+    }
+
+    const previousPaths = Array.from(
+      new Set(
+        [profile.avatarUrl, ...profile.photos.map((p) => p.photoUrl)].filter(
+          (u): u is string => typeof u === 'string' && u.length > 0 && u !== stored.url
+        )
+      )
+    );
+
+    profile.avatarUrl = stored.url;
+    profile.photos = [
+      {
+        id: stored.id,
+        photoUrl: stored.url,
+        orderIndex: 0,
+        isPrimary: true,
+      },
+    ];
+    profile.updatedAt = now;
+
+    await Promise.all(previousPaths.map((oldPath) => deleteProfilePhoto(oldPath)));
+
+    return this.getProfile(userId);
+  }
+
   static deletePhoto(userId: string, photoId: string): void {
     const profile = db.userProfiles.get(userId);
     if (!profile) {
@@ -180,7 +315,10 @@ export class UsersService {
       throw new NotFoundError('Photo not found');
     }
 
-    profile.photos.splice(index, 1);
+    const [removed] = profile.photos.splice(index, 1);
+    if (removed?.photoUrl) {
+      void deleteProfilePhoto(removed.photoUrl);
+    }
     if (profile.photos.length > 0) {
       profile.photos[0].isPrimary = true;
       profile.avatarUrl = profile.photos[0].photoUrl;
@@ -190,13 +328,7 @@ export class UsersService {
   }
 
   static getCandidateProfile(requestingUserId: string, candidateUserId: string): UserProfileResponse {
-    // Check block
-    const isBlocked = db.userBlocks.some(
-      (b) =>
-        (b.blockerUserId === requestingUserId && b.blockedUserId === candidateUserId) ||
-        (b.blockerUserId === candidateUserId && b.blockedUserId === requestingUserId)
-    );
-    if (isBlocked) {
+    if (SafetyService.isBlockedBetween(requestingUserId, candidateUserId)) {
       throw new NotFoundError('Candidate profile not found or unavailable');
     }
 
@@ -205,6 +337,11 @@ export class UsersService {
       throw new NotFoundError('Candidate profile not available');
     }
 
-    return this.getProfile(candidateUserId);
+    const full = this.getProfile(candidateUserId);
+    const candProfile = db.userProfiles.get(candidateUserId);
+    return {
+      ...full,
+      location: LocationService.toPublicLocation(candProfile?.location, candProfile?.preferredSuburbs),
+    };
   }
 }

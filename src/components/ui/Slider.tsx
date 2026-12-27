@@ -28,7 +28,7 @@ export const Slider: React.FC<SliderProps> = ({
     <div className={cn('w-full flex flex-col gap-2 select-none', className)}>
       <div className="flex items-center justify-between text-sm">
         {label && <span className="font-semibold text-slate-700">{label}</span>}
-        <span className="font-bold text-teal-700">{valueFormatter(value)}</span>
+        <span className="font-bold text-brand-tint-text">{valueFormatter(value)}</span>
       </div>
 
       <div className="relative flex items-center h-8">
@@ -43,9 +43,9 @@ export const Slider: React.FC<SliderProps> = ({
           aria-valuemin={min}
           aria-valuemax={max}
           aria-valuenow={value}
-          className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-focus-ring"
           style={{
-            background: `linear-gradient(to right, #0D9488 0%, #0D9488 ${percentage}%, #E2E8F0 ${percentage}%, #E2E8F0 100%)`,
+            background: `linear-gradient(to right, var(--brand-primary) 0%, var(--brand-primary) ${percentage}%, #E2E8F0 ${percentage}%, #E2E8F0 100%)`,
           }}
         />
       </div>

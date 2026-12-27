@@ -221,26 +221,13 @@ async function runManualWalkthrough() {
     console.log(green('  ✔ Feature 6 Verified.\n'));
 
     // -------------------------------------------------------------
-    // FEATURE 7: Swiping & Mutual Matching (FR-18, FR-19, FR-20)
+    // FEATURE 7: Swiping & Direct Chat Creation
     // -------------------------------------------------------------
-    console.log(bold('▶ [FEATURE 7] Swiping LIKE & Double Opt-In Mutual Match'));
+    console.log(bold('▶ [FEATURE 7] Swiping LIKE & Direct Chat Creation'));
     const targetCandidate = feed.data.cards[0];
     console.log(`  Swiping LIKE on candidate ${yellow(targetCandidate.displayName)} (${targetCandidate.userId})...`);
-    
-    // First, let's make target candidate swipe on us so mutual match triggers
-    const phoneMap: Record<string, string> = {
-      usr_adarsh_001: '+919876543211',
-      usr_sneha_002: '+919876543212',
-      usr_rahul_003: '+919876543213',
-      usr_anjali_004: '+919876543214',
-    };
-    const targetPhone = phoneMap[targetCandidate.userId] || '+919876543213';
-    await makeRequest(baseUrl, 'POST', '/api/v1/auth/otp/send', { phoneNumber: targetPhone });
-    const targetLogin = await makeRequest(baseUrl, 'POST', '/api/v1/auth/otp/verify', { phoneNumber: targetPhone, otp: '123456' });
-    const targetToken = targetLogin.data.accessToken;
-    await makeRequest(baseUrl, 'POST', '/api/v1/discovery/swipe', { candidateUserId: myUserId, action: 'LIKE' }, targetToken);
 
-    // Now our swipe triggers mutual match!
+    // Single-sided LIKE swipe immediately opens a direct conversation
     const swipeRes = await makeRequest(
       baseUrl,
       'POST',
@@ -248,11 +235,8 @@ async function runManualWalkthrough() {
       { candidateUserId: targetCandidate.userId, action: 'LIKE' },
       token
     );
-    const isMatch = swipeRes.data.isMutualMatch ?? swipeRes.data.isMatch;
     console.log(`  Swipe Status:  ${green(String(swipeRes.status))} • Action: LIKE`);
-    console.log(`  Is Match:      ${yellow(String(isMatch))} 🎉 MUTUAL MATCH CREATED!`);
-    console.log(`  Match ID:      ${swipeRes.data.matchId}`);
-    console.log(`  Conversation:  ${swipeRes.data.conversationId}`);
+    console.log(`  Conversation:  ${swipeRes.data.conversationId} 💬 DIRECT CHAT READY!`);
     console.log(green('  ✔ Feature 7 Verified.\n'));
 
     // -------------------------------------------------------------

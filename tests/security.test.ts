@@ -189,6 +189,7 @@ async function createAuthenticatedUser(
     preferredSuburbs: [profile.suburb || 'KAZHAKKOOTTAM'] as any,
   });
 
+  UsersService.addPhoto(session.user.id, `https://example.com/photos/${session.user.id}.jpg`, 0, true);
   PreferencesService.updateLifestyle(session.user.id, defaultLifestyle);
 
   return {
@@ -550,21 +551,21 @@ describe('Flatmate Security Audit & Hardening Test Suite (Workflow E / Rule 05 &
 
       // Phone number patterns
       const phoneWarning1 = ContentFilter.scanForContactDetails('Call me on +91 9876543210 tonight');
-      assert.ok(phoneWarning1?.includes('keep conversations within Flatmate'));
+      assert.ok(phoneWarning1?.includes('keep conversations within Buddy'));
 
       const phoneWarning2 = ContentFilter.scanForContactDetails('Reach me at 9876543210');
-      assert.ok(phoneWarning2?.includes('keep conversations within Flatmate'));
+      assert.ok(phoneWarning2?.includes('keep conversations within Buddy'));
 
       // Email address patterns
       const emailWarning = ContentFilter.scanForContactDetails('Send contract to my email flatmate.broker@gmail.com');
-      assert.ok(emailWarning?.includes('keep conversations within Flatmate'));
+      assert.ok(emailWarning?.includes('keep conversations within Buddy'));
 
       // UPI Payment Handles
       const upiWarning1 = ContentFilter.scanForContactDetails('Please pay the 5000 advance to user@oksbi');
-      assert.ok(upiWarning1?.includes('keep conversations within Flatmate'));
+      assert.ok(upiWarning1?.includes('keep conversations within Buddy'));
 
       const upiWarning2 = ContentFilter.scanForContactDetails('GPay to 9876543210@paytm');
-      assert.ok(upiWarning2?.includes('keep conversations within Flatmate'));
+      assert.ok(upiWarning2?.includes('keep conversations within Buddy'));
     });
 
     it('TC-SEC-12: Triggers automatic account quarantine upon 2 reports within 24 hours (FR-28, TH-R-02)', async () => {
@@ -743,20 +744,10 @@ describe('Flatmate Security Audit & Hardening Test Suite (Workflow E / Rule 05 &
       const userB = await createAuthenticatedUser('+919876599992', { displayName: 'Bob' });
       const intruderC = await createAuthenticatedUser('+919876599993', { displayName: 'Eve Intruder' });
 
-      // Alice and Bob mutually match and create conversation
-      const matchId = crypto.randomUUID();
+      // Alice and Bob start a direct conversation
       const convId = crypto.randomUUID();
-      db.matches.push({
-        id: matchId,
-        user1Id: userA.userId,
-        user2Id: userB.userId,
-        compatibilityScore: 95,
-        matchedAt: new Date(),
-        status: 'ACTIVE',
-      });
       db.conversations.push({
         id: convId,
-        matchId,
         user1Id: userA.userId,
         user2Id: userB.userId,
         status: 'ACTIVE',

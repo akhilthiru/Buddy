@@ -3,7 +3,6 @@ import type {
   LifestyleProfileResponse,
   DiscoveryCardItem,
   CandidateDetailResponse,
-  MatchItem,
   ConversationItem,
   ChatMessageItem,
   RoomListingResponse,
@@ -132,14 +131,32 @@ export const MOCK_CANDIDATE_ADARSH: DiscoveryCardItem = {
 const MOCK_ROOM_ROHIT: RoomListingResponse = {
   id: 'rm-rohit-001',
   userId: 'usr-rohit-003',
-  roomType: 'PRIVATE_ROOM',
+  roomAvailable: true,
+  propertyType: 'APARTMENT',
+  configuration: '2_BHK',
+  locationLocality: 'Kazhakkoottam',
+  locationCity: 'Thiruvananthapuram',
   sharingCount: 1,
   bathroomType: 'ATTACHED_PRIVATE',
   monthlyRent: 7500,
   securityDeposit: 15000,
+  maintenanceCharges: 1000,
+  utilityBilling: 'SHARED',
   availableFrom: '2026-12-01',
+  minimumStayMonths: 6,
   locationSuburb: 'KAZHAKKOOTTAM',
   amenities: ['AC in Bedroom', '100Mbps Wi-Fi', 'Washing Machine', 'Power Backup / Inverter'],
+  furnishings: ['ac', 'fan', 'bed', 'wardrobe', 'study_table', 'fridge', 'wifi', 'washing_machine'],
+  parking: 'BIKE',
+  maxOccupants: 2,
+  bedsAvailable: 1,
+  petsAllowed: false,
+  entryTimeType: 'NONE',
+  visitorsPolicy: 'DAY_ONLY',
+  substancePolicy: 'NOT_ALLOWED',
+  cookingAllowed: true,
+  noticePeriodValue: 1,
+  noticePeriodUnit: 'MONTHS',
   photos: [
     {
       id: 'rm-p1',
@@ -167,6 +184,7 @@ export const MOCK_CANDIDATE_ROHIT: DiscoveryCardItem = {
   preferredSuburbs: ['KAZHAKKOOTTAM', 'SREEKARYAM'],
   budgetRange: { min: 7000, max: 8000 },
   topHighlights: ['Attached Bath', 'Pure Veg Kitchen', 'Quiet Study Vibe', 'Wi-Fi 100Mbps'],
+  hasRoom: true,
   roomListing: MOCK_ROOM_ROHIT,
   photos: [
     {
@@ -381,40 +399,12 @@ export const MOCK_ADARSH_DETAIL: CandidateDetailResponse = {
 };
 
 // ============================================================================
-// MUTUAL MATCHES & CONVERSATIONS
+// CONVERSATIONS
 // ============================================================================
-
-export const MOCK_MATCHES: MatchItem[] = [
-  {
-    id: 'match-001',
-    matchedUserId: 'usr-adarsh-002',
-    matchedUserDisplayName: 'Adarsh Nair',
-    matchedUserAvatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-    compatibilityScore: 94,
-    matchedAt: '2026-11-14T10:14:00Z',
-    conversationId: 'conv-001',
-    modality: 'MODALITY_4',
-    collegeOrCompany: 'UST Global',
-    suburb: 'KAZHAKKOOTTAM',
-  },
-  {
-    id: 'match-002',
-    matchedUserId: 'usr-rohit-003',
-    matchedUserDisplayName: 'Rohit Menon',
-    matchedUserAvatarUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
-    compatibilityScore: 88,
-    matchedAt: '2026-11-13T16:30:00Z',
-    conversationId: 'conv-002',
-    modality: 'MODALITY_1',
-    collegeOrCompany: 'CET Trivandrum',
-    suburb: 'KAZHAKKOOTTAM',
-  },
-];
 
 export const MOCK_CONVERSATIONS: ConversationItem[] = [
   {
     id: 'conv-001',
-    matchId: 'match-001',
     participant: {
       id: 'usr-adarsh-002',
       displayName: 'Adarsh Nair',
@@ -437,7 +427,6 @@ export const MOCK_CONVERSATIONS: ConversationItem[] = [
   },
   {
     id: 'conv-002',
-    matchId: 'match-002',
     participant: {
       id: 'usr-rohit-003',
       displayName: 'Rohit Menon',

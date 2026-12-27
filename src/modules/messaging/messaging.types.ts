@@ -14,26 +14,22 @@ export interface ConversationParticipant {
   displayName: string;
   avatarUrl?: string;
   verificationBadge: string;
+  isOnline?: boolean;
+  lastSeenAt?: string;
 }
 
 export interface ConversationItem {
   id: string;
-  matchId: string;
   participant: ConversationParticipant;
   lastMessage?: ChatMessageItem;
   status: 'ACTIVE' | 'ARCHIVED' | 'TERMINATED';
   lastMessageAt: string;
   unreadCount: number;
-}
-
-export interface MatchItem {
-  id: string;
-  matchedUserId: string;
-  matchedUserDisplayName: string;
-  matchedUserAvatarUrl?: string;
-  compatibilityScore: number;
-  matchedAt: string;
-  conversationId: string;
+  location?: { displayName: string; area: string; city: string };
+  distanceKm?: number;
+  hasRoom?: boolean;
+  roomListing?: any;
+  candidate?: any;
 }
 
 export interface SendMessageRequest {

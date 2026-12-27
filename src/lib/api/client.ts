@@ -16,8 +16,8 @@ import type {
   SwipeRequest,
   SwipeResponse,
   RewindResponse,
-  MatchesListResponse,
   ConversationsListResponse,
+  ConversationItem,
   MessageHistoryResponse,
   ChatMessageItem,
   CreateRoomListingRequest,
@@ -34,7 +34,6 @@ import {
   MOCK_DISCOVERY_CARDS,
   MOCK_CANDIDATE_ADARSH,
   MOCK_ADARSH_DETAIL,
-  MOCK_MATCHES,
   MOCK_CONVERSATIONS,
   MOCK_MESSAGES_CONV_001,
 } from './mock-data.ts';
@@ -62,7 +61,7 @@ export function createProblemDetails(status: number, title: string, detail: stri
   };
 }
 
-class FlatmateApiClient {
+class BuddyApiClient {
   private baseUrl: string;
   private accessToken: string | null = null;
   private useMockFallback: boolean = true;
@@ -140,7 +139,7 @@ class FlatmateApiClient {
       const problem = createProblemDetails(
         500,
         'Network Connection Failure',
-        error instanceof Error ? error.message : 'Unable to connect to Flatmate API server.',
+        error instanceof Error ? error.message : 'Unable to connect to Buddy API server.',
         endpoint
       );
       throw new ApiError(problem);
@@ -350,23 +349,10 @@ class FlatmateApiClient {
         body: JSON.stringify(req),
       },
       () => {
-        const isMatch = req.action === 'LIKE' || req.action === 'SUPERLIKE';
+        const isPositive = req.action === 'LIKE' || req.action === 'SUPERLIKE';
         return {
           success: true,
-          isMutualMatch: isMatch,
-          conversationId: isMatch ? 'conv-001' : null,
-          match: isMatch
-            ? {
-                id: 'match-' + Date.now(),
-                matchedUserId: req.candidateUserId,
-                matchedUserDisplayName: 'Adarsh Nair',
-                matchedUserAvatarUrl:
-                  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-                compatibilityScore: 94,
-                matchedAt: new Date().toISOString(),
-                conversationId: 'conv-001',
-              }
-            : undefined,
+          conversationId: isPositive ? 'conv-001' : null,
         };
       }
     );
@@ -385,23 +371,25 @@ class FlatmateApiClient {
   }
 
   // ==========================================================================
-  // MATCHES & MESSAGING
+  // CONVERSATIONS & MESSAGING
   // ==========================================================================
 
-  public async getMatches(): Promise<MatchesListResponse> {
-    return this.request<MatchesListResponse>(
-      '/matches',
-      { method: 'GET' },
+  public async createConversation(targetUserId: string): Promise<{ conversation: ConversationItem }> {
+    return this.request<{ conversation: ConversationItem }>(
+      '/conversations',
+      {
+        method: 'POST',
+        body: JSON.stringify({ targetUserId }),
+      },
       () => ({
-        matches: MOCK_MATCHES,
-        totalCount: MOCK_MATCHES.length,
+        conversation: MOCK_CONVERSATIONS[0],
       })
     );
   }
 
   public async getConversations(): Promise<ConversationsListResponse> {
     return this.request<ConversationsListResponse>(
-      '/messages/conversations',
+      '/conversations',
       { method: 'GET' },
       () => ({
         conversations: MOCK_CONVERSATIONS,
@@ -452,14 +440,32 @@ class FlatmateApiClient {
       () => ({
         id: 'rm-new-' + Date.now(),
         userId: MOCK_CURRENT_USER.id,
-        roomType: req.roomType,
+        propertyType: req.propertyType,
+        configuration: req.configuration,
+        locationLocality: req.locationLocality,
+        locationCity: req.locationCity,
         sharingCount: req.sharingCount || 1,
         bathroomType: req.bathroomType,
         monthlyRent: req.monthlyRent,
         securityDeposit: req.securityDeposit,
+        maintenanceCharges: req.maintenanceCharges,
+        utilityBilling: req.utilityBilling,
         availableFrom: req.availableFrom,
-        locationSuburb: req.locationSuburb,
-        amenities: req.amenities,
+        minimumStayMonths: req.minimumStayMonths,
+        locationSuburb: req.locationSuburb || 'KAZHAKKOOTTAM',
+        amenities: req.amenities || [],
+        furnishings: req.furnishings || [],
+        parking: req.parking,
+        maxOccupants: req.maxOccupants,
+        bedsAvailable: req.bedsAvailable,
+        petsAllowed: req.petsAllowed,
+        entryTimeType: req.entryTimeType,
+        entryCurfewTime: req.entryCurfewTime,
+        visitorsPolicy: req.visitorsPolicy,
+        substancePolicy: req.substancePolicy,
+        cookingAllowed: req.cookingAllowed,
+        noticePeriodValue: req.noticePeriodValue,
+        noticePeriodUnit: req.noticePeriodUnit,
         photos: [],
       })
     );
@@ -471,7 +477,7 @@ class FlatmateApiClient {
 
   public async blockUser(req: BlockUserRequest): Promise<GenericSuccessResponse> {
     return this.request<GenericSuccessResponse>(
-      '/safety/block',
+      '/safety/blocks',
       {
         method: 'POST',
         body: JSON.stringify(req),
@@ -479,6 +485,17 @@ class FlatmateApiClient {
       () => ({
         success: true,
         message: 'User has been blocked. You will not see each other in discovery or chat.',
+      })
+    );
+  }
+
+  public async unblockUser(targetUserId: string): Promise<GenericSuccessResponse> {
+    return this.request<GenericSuccessResponse>(
+      `/safety/blocks/${encodeURIComponent(targetUserId)}`,
+      { method: 'DELETE' },
+      () => ({
+        success: true,
+        message: 'User has been unblocked.',
       })
     );
   }
@@ -499,4 +516,5 @@ class FlatmateApiClient {
   }
 }
 
-export const api = new FlatmateApiClient();
+export const api = new BuddyApiClient();
+export { BuddyApiClient as FlatmateApiClient };

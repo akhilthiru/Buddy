@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type {
   UserProfileSummary,
   LifestyleProfile,
+  UserPreferences,
   GenderType,
   PreferredGenderType,
   DiscoveryModality,
@@ -10,12 +11,14 @@ import type {
   TrivandrumSuburb,
   UserStatus,
 } from '../modules/matching/matching.types.ts';
+import type { ProfileLocationRecord } from '../modules/locations/location.service.ts';
 
 export interface DbUser {
   id: string;
   phoneHash: string;
   phoneEncrypted: Buffer;
   status: UserStatus;
+  lastSeenAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -47,7 +50,10 @@ export interface DbUserProfile {
   verificationBadge: VerificationBadge;
   avatarUrl?: string;
   isOnboardingCompleted: boolean;
+  registrationWizardDismissed?: boolean;
+  location?: ProfileLocationRecord;
   preferredSuburbs: TrivandrumSuburb[];
+  interests?: string[];
   photos: Array<{ id: string; photoUrl: string; orderIndex: number; isPrimary: boolean }>;
   createdAt: Date;
   updatedAt: Date;
@@ -61,23 +67,12 @@ export interface DbDiscoverySwipe {
   createdAt: Date;
 }
 
-export interface DbMatch {
-  id: string;
-  user1Id: string;
-  user2Id: string;
-  compatibilityScore: number;
-  status: 'ACTIVE' | 'UNMATCHED';
-  matchedAt: Date;
-  unmatchedAt?: Date;
-  updatedAt: Date;
-}
-
 export interface DbConversation {
   id: string;
-  matchId: string;
   user1Id: string;
   user2Id: string;
   status: 'ACTIVE' | 'ARCHIVED' | 'TERMINATED';
+  hiddenForUserIds?: string[];
   lastMessageAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -97,14 +92,33 @@ export interface DbMessage {
 export interface DbRoomListing {
   id: string;
   userId: string;
-  roomType: 'PRIVATE_ROOM' | 'SHARED_ROOM';
+  roomAvailable?: boolean;
+  propertyType?: 'FLAT' | 'APARTMENT' | 'INDEPENDENT_HOUSE';
+  configuration?: '1_RK' | 'STUDIO' | '1_BHK' | '2_BHK' | '3_BHK' | '4_BHK_PLUS';
+  locationLocality?: string;
+  locationCity?: string;
   sharingCount?: number;
-  bathroomType: 'ATTACHED_PRIVATE' | 'SHARED';
+  bathroomType?: 'ATTACHED_PRIVATE' | 'SHARED';
   monthlyRent: number;
   securityDeposit: number;
+  maintenanceCharges?: number;
+  utilityBilling?: 'INCLUDED' | 'SHARED' | 'SEPARATE';
   availableFrom: string;
+  minimumStayMonths?: number;
   locationSuburb: TrivandrumSuburb;
   amenities: string[];
+  furnishings?: string[];
+  parking?: 'NONE' | 'BIKE' | 'CAR' | 'BOTH';
+  maxOccupants?: number;
+  bedsAvailable?: number;
+  petsAllowed?: boolean;
+  entryTimeType?: 'NONE' | 'CURFEW';
+  entryCurfewTime?: string;
+  visitorsPolicy?: 'YES' | 'NO' | 'DAY_ONLY';
+  substancePolicy?: 'ALLOWED' | 'NOT_ALLOWED';
+  cookingAllowed?: boolean;
+  noticePeriodValue?: number;
+  noticePeriodUnit?: 'DAYS' | 'MONTHS';
   photos: Array<{ id: string; photoUrl: string; orderIndex: number }>;
   createdAt: Date;
   updatedAt: Date;
@@ -159,8 +173,8 @@ export class InMemoryDb {
   authOtps: DbAuthOtp[] = [];
   userProfiles = new Map<string, DbUserProfile>(); // keyed by userId
   lifestyleProfiles = new Map<string, LifestyleProfile>(); // keyed by userId
+  userPreferences = new Map<string, UserPreferences>(); // keyed by userId
   discoverySwipes: DbDiscoverySwipe[] = [];
-  matches: DbMatch[] = [];
   conversations: DbConversation[] = [];
   messages: DbMessage[] = [];
   roomListings = new Map<string, DbRoomListing>(); // keyed by userId
@@ -180,8 +194,8 @@ export class InMemoryDb {
     this.authOtps = [];
     this.userProfiles.clear();
     this.lifestyleProfiles.clear();
+    this.userPreferences.clear();
     this.discoverySwipes = [];
-    this.matches = [];
     this.conversations = [];
     this.messages = [];
     this.roomListings.clear();

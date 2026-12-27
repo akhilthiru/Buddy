@@ -17,7 +17,18 @@ const config: Config = {
     },
     extend: {
       colors: {
-        // Flatmate Semantic Trust Teal
+        // BUDDY Brand Color Tokens (sourced from CSS variables in globals.css)
+        brand: {
+          primary: "var(--brand-primary)",
+          "primary-hover": "var(--brand-primary-hover)",
+          "primary-active": "var(--brand-primary-active)",
+          "on-primary": "var(--brand-on-primary)",
+          ink: "var(--brand-ink)",
+          tint: "var(--brand-tint)",
+          "tint-text": "var(--brand-tint-text)",
+          "focus-ring": "var(--brand-focus-ring)",
+        },
+        // Flatmate Semantic Trust Teal (legacy)
         teal: {
           50: "#F0FDFA",
           100: "#CCFBF1",

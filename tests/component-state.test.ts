@@ -37,7 +37,7 @@ describe('Component State & API Integration Test Suite', () => {
     });
   });
 
-  test('Swipe action triggers mutual match for LIKE on Adarsh', async () => {
+  test('Swipe action creates direct conversation for LIKE on Adarsh', async () => {
     const swipeRes = await api.swipe({
       candidateUserId: 'usr-adarsh-002',
       action: 'LIKE',
@@ -45,8 +45,6 @@ describe('Component State & API Integration Test Suite', () => {
     });
 
     assert.strictEqual(swipeRes.success, true);
-    assert.strictEqual(swipeRes.isMutualMatch, true);
-    assert.ok(swipeRes.match);
     assert.strictEqual(swipeRes.conversationId, 'conv-001');
   });
 
