@@ -9,6 +9,7 @@ import {
 import { AuthService } from '../src/modules/auth/auth.service.ts';
 import { app } from '../src/app.ts';
 import { db } from '../src/database/in-memory-db.ts';
+import { applyStartupSeedIfNeeded } from '../src/database/postgres-store.ts';
 
 const VALID_PNG_BYTES = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -29,6 +30,7 @@ describe('Cloud Deployment Readiness & Storage Hardening', () => {
   const prevNodeEnv = process.env.NODE_ENV;
   const prevOtpPreview = process.env.ALLOW_DEV_OTP_PREVIEW;
   const prevDisableConsole = process.env.DISABLE_TEST_CONSOLE;
+  const prevSeedDemoData = process.env.SEED_DEMO_DATA;
 
   beforeEach(() => {
     db.reset();
@@ -40,6 +42,8 @@ describe('Cloud Deployment Readiness & Storage Hardening', () => {
     else process.env.ALLOW_DEV_OTP_PREVIEW = prevOtpPreview;
     if (prevDisableConsole === undefined) delete process.env.DISABLE_TEST_CONSOLE;
     else process.env.DISABLE_TEST_CONSOLE = prevDisableConsole;
+    if (prevSeedDemoData === undefined) delete process.env.SEED_DEMO_DATA;
+    else process.env.SEED_DEMO_DATA = prevSeedDemoData;
   });
 
   describe('Magic-byte image validation', () => {
@@ -187,6 +191,37 @@ describe('Cloud Deployment Readiness & Storage Hardening', () => {
       } finally {
         await new Promise<void>((resolve) => server.close(() => resolve()));
       }
+    });
+
+    it('seeds 20 demo profiles in production when SEED_DEMO_DATA=true even if users already exist, and stays idempotent', async () => {
+      process.env.NODE_ENV = 'production';
+      process.env.SEED_DEMO_DATA = 'false';
+
+      // Production with SEED_DEMO_DATA=false never seeds
+      const skipped = await applyStartupSeedIfNeeded(db);
+      assert.equal(skipped, false);
+      assert.equal(db.userProfiles.size, 0);
+
+      // Simulate existing OTP sign-in users without profiles
+      db.users.set('existing-user-1', {
+        id: 'existing-user-1',
+        phoneHash: 'hash-1',
+        phoneEncrypted: Buffer.from('enc-1'),
+        status: 'ACTIVE',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      process.env.SEED_DEMO_DATA = 'true';
+      const seeded = await applyStartupSeedIfNeeded(db);
+      assert.equal(seeded, true);
+      assert.equal(db.users.size, 21);
+      assert.equal(db.userProfiles.size, 20);
+      assert.equal(db.roomListings.size, 7);
+
+      // Subsequent startup does not re-seed/overwrite when demo profiles already exist
+      const secondRun = await applyStartupSeedIfNeeded(db);
+      assert.equal(secondRun, false);
     });
   });
 });

@@ -18,6 +18,35 @@ function toNullIfEmpty(val: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+/**
+ * Populates demo or development seed data during startup when enabled.
+ * In production, SEED_DEMO_DATA=true idempotently seeds the 20 demo profiles
+ * even if initial OTP sign-in rows already exist without profiles.
+ */
+export async function applyStartupSeedIfNeeded(targetDb: InMemoryDb): Promise<boolean> {
+  const isProduction = (process.env.NODE_ENV || env.NODE_ENV) === 'production';
+  const seedDemoFlag = process.env.SEED_DEMO_DATA === 'true' || env.SEED_DEMO_DATA;
+
+  if (seedDemoFlag) {
+    const { hasDemoAccountsSeeded, seedDemoData } = await import('./seed-demo.ts');
+    if (!hasDemoAccountsSeeded(targetDb)) {
+      const summary = seedDemoData(targetDb);
+      console.log(
+        `✔ Seeded ${summary.usersCount} demo profiles (${summary.roomsCount} rooms, ${summary.conversationsCount} conversations) via SEED_DEMO_DATA.`
+      );
+      return true;
+    }
+    return false;
+  }
+
+  if (!isProduction && targetDb.users.size === 0) {
+    seedDevelopmentData();
+    return true;
+  }
+
+  return false;
+}
+
 class PostgresStore {
   private pool: PgPool | null = null;
   private enabled = false;
@@ -55,8 +84,7 @@ class PostgresStore {
 
     await this.hydrate(db);
 
-    if (db.users.size === 0 && (env.NODE_ENV !== 'production' || env.SEED_DEMO_DATA)) {
-      seedDevelopmentData();
+    if (await applyStartupSeedIfNeeded(db)) {
       await this.syncAll(db);
     }
 
