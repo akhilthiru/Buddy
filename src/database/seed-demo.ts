@@ -984,6 +984,18 @@ const DEMO_CONVERSATION_PAIRS: Array<{
   },
 ];
 
+export function hasDemoAccountsSeeded(targetDb: InMemoryDb = db): boolean {
+  const existingUsersByHash = new Map<string, string>();
+  for (const user of targetDb.users.values()) {
+    existingUsersByHash.set(user.phoneHash, user.id);
+  }
+
+  return DEMO_ACCOUNTS.every((spec) => {
+    const userId = existingUsersByHash.get(CryptoUtil.hashDeterministic(spec.phone));
+    return Boolean(userId && targetDb.userProfiles.has(userId));
+  });
+}
+
 export function seedDemoData(targetDb: InMemoryDb = db): {
   usersCount: number;
   conversationsCount: number;
